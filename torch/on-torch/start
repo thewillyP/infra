@@ -9,6 +9,7 @@ if [ -n "$(squeue --noheader --user "$USER" --name "$WHAT")" ]; then
     exit 1
 fi
 
-options=(--job-name "$WHAT" --time "$HOURS:00:00" --cpus-per-task 4 --mem 24G)
-if [ "$GPU" = true ]; then options+=(--gres gpu:1); fi
-../run-job "${options[@]}" ../thing-job
+options=()
+if [ "$GPU" = true ]; then options+=(--gres=gpu:1); fi
+read -ra typed <<< "${SLURM:-}"
+../run-job "${options[@]}" "${typed[@]}" --job-name="$WHAT" ../thing-job

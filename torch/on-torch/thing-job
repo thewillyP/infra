@@ -2,6 +2,9 @@
 #SBATCH --account=torch_pr_466_general
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=24G
+#SBATCH --time=06:00:00
 # Runs WHAT in its container and joins Tailscale as WHAT-remote. The container's home folder is kept in a disk file.
 set -euo pipefail
 

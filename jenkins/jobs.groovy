@@ -5,7 +5,7 @@ pipelineJob('deploy') {
         choiceParam('WHERE', ['laptop', 'torch'], 'the place')
         choiceParam('ACTION', ['start', 'stop'], '')
         booleanParam('GPU', false, 'Torch only: ask for a GPU')
-        stringParam('HOURS', '6', 'Torch only: stop after this many hours')
+        stringParam('SLURM', '', 'Torch only: any sbatch options, for example --time=12:00:00 --mem=64G')
     }
     definition {
         cps {

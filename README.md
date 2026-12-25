@@ -41,7 +41,10 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 
 `python-devenv` on Torch:
 
-- The helper on Torch must be running, see below. `GPU` and `HOURS` count only here. The box gets 4 CPUs and 24 GB.
+- The helper on Torch must be running, see below. The box gets 4 CPUs and 24 GB for 6 hours.
+- `SLURM` takes any `sbatch` options, without quotes, for example `--time=12:00:00 --mem=64G`. They win over the
+  defaults, which are at the top of `torch/on-torch/thing-job`.
+- `GPU` asks for one GPU of any kind. For a certain kind, tick it and also type for example `--gres=gpu:l40s:1`.
 - The first time, a Tailscale link appears. Open it and log in. If the output then says the node is locked out, run the
   `tailscale lock sign` command it shows on the laptop.
 - Log in with `ssh -p 2001 root@python-devenv-remote`. It accepts the keys in `~/.ssh/authorized_keys` on Torch.
