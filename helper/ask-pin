@@ -1,0 +1,10 @@
+#!/bin/bash
+# ssh calls this when Torch asks for a login. Gives the text with the PIN to the button and answers once you logged in.
+set -euo pipefail
+
+if [ -e pin ]; then echo "Torch asked again: $1" >&2; exit 1; fi
+
+echo "${1/Press ENTER to continue./}" > pin.new
+mv pin.new pin
+until [ -e logged-in ]; do sleep 1; done
+echo

@@ -12,3 +12,13 @@ pipelineJob('deploy') {
         }
     }
 }
+
+pipelineJob('start-torch-helper') {
+    description('Start the helper on Torch. Turn the VPN on first. It runs for a week.')
+    definition {
+        cps {
+            script(new File('/usr/local/jenkins/torch-helper.groovy').text)
+            sandbox(true)
+        }
+    }
+}

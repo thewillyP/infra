@@ -20,6 +20,8 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${HOME}/.ssh:/root/.ssh:ro
+      - torch_helper:/root/torch-helper
 
 volumes:
   jenkins_home:
+  torch_helper:

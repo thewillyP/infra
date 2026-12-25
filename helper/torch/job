@@ -1,0 +1,40 @@
+#!/bin/bash
+#SBATCH --job-name=torch-helper
+#SBATCH --account=torch_pr_466_general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=4G
+#SBATCH --time=7-00:00:00
+# Joins Tailscale from inside Torch and lets the laptop helper log in without VPN and PIN.
+set -euo pipefail
+cd ~/.torch-helper
+
+image=docker://tailscale/tailscale:v1.98.10
+socket=$SLURM_TMPDIR/tailscale.sock
+
+singularity exec "$image" tailscaled --tun=userspace-networking --statedir="$PWD/tailscale" --socket="$socket" \
+    2> tailscale.log &
+until [ -S "$socket" ]; do
+    if ! kill -0 $!; then tail tailscale.log; exit 1; fi
+    sleep 1
+done
+
+echo "Joining Tailscale. If a link appears here, open it and log in. That is needed the first time only."
+singularity exec "$image" tailscale --socket="$socket" up --reset --hostname=torch-helper --accept-risk=lose-ssh
+singularity exec "$image" tailscale --socket="$socket" lock status
+
+if [ ! -f host_key ]; then ssh-keygen -q -t ed25519 -N '' -f host_key; fi
+/usr/sbin/sshd -D -e -f /dev/null -p 28022 -h "$PWD/host_key" \
+    -o ListenAddress=127.0.0.1 \
+    -o AuthorizedKeysFile="$PWD/key.pub" \
+    -o PasswordAuthentication=no \
+    -o KbdInteractiveAuthentication=no \
+    -o PidFile=none \
+    -o SetEnv="PATH=$PATH" &
+sleep 2
+kill -0 $!
+
+address=$(singularity exec "$image" tailscale --socket="$socket" ip -4)
+echo "$USER $address $(cut -d ' ' -f 1,2 host_key.pub)" > ready
+wait -n
