@@ -22,7 +22,7 @@ jenkins:
 
 unclassified:
   location:
-    url: http://localhost:8080/
+    url: http://localhost:8245/
 
 jobs:
   - file: /usr/local/jenkins/jobs.groovy

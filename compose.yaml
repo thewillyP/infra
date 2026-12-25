@@ -3,7 +3,7 @@ services:
     build: jenkins
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8245:8080"
     environment:
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?put it in the file .env}
     volumes:
