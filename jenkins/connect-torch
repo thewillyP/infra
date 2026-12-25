@@ -3,6 +3,6 @@
 set -euo pipefail
 
 echo "Waiting for Torch. If this takes long, press start-torch-helper." >&2
-until ssh -n -q -F /root/torch-helper/config torch-helper true; do sleep 10; done
+until ssh -n -F /root/torch-helper/config torch-helper true; do sleep 10; done
 
 exec ssh -F /root/torch-helper/config torch-helper ssh torch-base .torch-helper/agent

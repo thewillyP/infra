@@ -20,7 +20,7 @@ Host torch-helper
     HostKeyAlias torch-helper
     Port 28022
     User root
-$(ssh -G torch | sed -n 's/^identityfile /    IdentityFile /p')
+$(ssh -G torch | sed -n "s#^identityfile $LAPTOP_HOME/#identityfile ~/#; s/^identityfile /    IdentityFile /p")
     UserKnownHostsFile $state/known_hosts
     BatchMode yes
     ConnectTimeout 10
@@ -30,7 +30,7 @@ END
 echo "You can turn the VPN off now."
 echo "Checking that the laptop reaches Torch over Tailscale. If this takes long, restart Tailscale on the laptop."
 for try in {1..30}; do
-    if ssh -q -F "$state/config" torch-helper true; then break; fi
+    if ssh -F "$state/config" torch-helper true; then break; fi
     sleep 5
 done
 ssh -F "$state/config" torch-helper ssh torch-base .torch-helper/java/bin/java -version
