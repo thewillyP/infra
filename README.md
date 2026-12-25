@@ -2,13 +2,14 @@
 
 One page of buttons that starts and stops things in different places.
 
-Jenkins runs in Docker on the laptop and only holds the buttons. Each place has its own helper that does the work there:
-a container next to Jenkins for the laptop, and a Slurm job for Torch. Jenkins opens on this computer only.
+Jenkins runs in Docker on the laptop and only holds the buttons. Helpers do the work: a container next to Jenkins for
+the laptop and for AWS, and a Slurm job for Torch. Jenkins opens on this computer only.
 
 | what | where |
 |---|---|
 | `python-devenv` | `laptop`, `torch` |
 | `haskell-devenv` | `laptop`, `torch` |
+| `clearml-server` | `aws` |
 
 ## Start it
 
@@ -27,7 +28,8 @@ docker compose up --build --detach
 Both run in the background and start again by themselves whenever Docker starts. `docker compose down` stops
 them. If a button waits forever, `docker compose logs laptop` shows what the helper is doing.
 
-The laptop helper controls Docker on this computer. Jenkins and the laptop helper can read `~/.ssh`.
+The laptop helper controls Docker on this computer. Jenkins and the laptop helper can read `~/.ssh`, and the laptop
+helper can also read the AWS key in `~/.aws`.
 
 ## Press a button
 
@@ -72,6 +74,38 @@ While `ssh haskell-devenv` is open, `open vnc://localhost:5901` shows the deskto
 `haskell`, which is no secret because only SSH leads there. For the one on Torch it is `ssh haskell-devenv-remote` and
 port 5902.
 
+## ClearML on AWS
+
+`clearml-server` on `aws` runs ClearML on a machine of its own. While it is on, it costs about $0.22 an hour. While it
+is off, only what is in S3 costs money.
+
+Before the first start, create two parameters in the AWS Parameter Store, in the region `us-east-1`:
+
+- `/infra/cloudflare-token`, a `SecureString`: a Cloudflare token for the domain with the permissions `Cloudflare
+  Tunnel` edit, `Access: Apps and Policies` edit, `DNS` edit and `Zone` read.
+- `/infra/email`, a `String`: the email of the Cloudflare account that may open the website. It also gets the emails
+  about costs.
+
+Then:
+
+- The website is `https://clearml.thewillyp.com`. Cloudflare first asks for the login of the Cloudflare account, once a
+  month. After that, log in to ClearML as `admin` with the password in `/clearml/web-password` in the Parameter Store.
+  The first start creates it.
+- Jobs connect to `https://clearml-api.thewillyp.com`. Everything a job needs is in the Parameter Store under
+  `/clearml/jobs/`, each value named like its environment variable.
+- What jobs upload goes straight to the S3 bucket `thewillyp-clearml`. Deleting a job on the website
+  deletes its files.
+- Tasks in the queue `services`, such as sweeps, run on the machine itself. Stop ends them.
+- Stop shuts ClearML down, saves its data to the S3 bucket `thewillyp-infra` and compares the copy with the original.
+  Only then it deletes the machine and its disk. If anything goes wrong before that, the machine stays on and the
+  output says so.
+- Start loads this copy on a new machine. If the machine itself breaks while it is on, everything since the last stop
+  is lost, except the files in S3.
+- An email comes when a month costs more than $10, and again at $20. Nothing is turned off by it.
+
+Nothing can connect to the machine from outside. It opens a tunnel to Cloudflare, and the buttons reach it through
+AWS.
+
 ## Start the helper on Torch
 
 Torch wants the VPN and a Microsoft login. The Slurm job joins Tailscale, so only starting it needs these two. It runs
@@ -94,10 +128,14 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
 
 ## Change something
 
-- `jenkins/deploy.groovy` has the list of things: image, command and ports. Jenkins reads it from this folder at every
-  press, so save it and press.
+- `jenkins/deploy.groovy` has the list of things: places, image, command and ports. Jenkins reads it from this folder at
+  every press, so save it and press.
 - `jenkins/jobs.groovy` has the buttons. A new thing needs its name there as well.
-- `laptop` and `torch` have one place each. `start` and `stop` in there do the work.
+- `laptop`, `torch` and `aws` have one place each. `start` and `stop` in there do the work.
+- `aws/clearml-server` describes everything on AWS and Cloudflare for OpenTofu. The kind of machine, the disk, the
+  addresses and the cost limit are at the top of `settings.tf`. A change to the machine counts from the next start
+  after a stop.
+- `aws/clearml-server/on-machine` runs on the machine itself. `compose.yaml` in there is ClearML.
 - `torch/on-torch` is copied to Torch each time Jenkins connects to it, so a change there needs no VPN.
 - `jenkins/casc.yaml` has the list of helpers.
 

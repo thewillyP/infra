@@ -1,0 +1,127 @@
+name: clearml
+
+x-clearml: &clearml
+  image: &image clearml/server:2.6.0-766
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - ./logs:/var/log/clearml
+  environment: &settings
+    CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
+    CLEARML_ELASTIC_SERVICE_PORT: "9200"
+    CLEARML_MONGODB_SERVICE_HOST: mongo
+    CLEARML_MONGODB_SERVICE_PORT: "27017"
+    CLEARML_REDIS_SERVICE_HOST: redis
+    CLEARML_REDIS_SERVICE_PORT: "6379"
+    CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+    CLEARML_USE_GUNICORN: "1"
+    CLEARML__apiserver__auth__fixed_users__enabled: "true"
+    CLEARML__apiserver__auth__cookies__secure: "true"
+    CLEARML__secure__credentials__fileserver__user_key: '""'
+    CLEARML__secure__credentials__jobs__role: user
+    CLEARML__secure__credentials__jobs__display_name: jobs
+    CLEARML__services__storage_credentials__aws__s3__use_credentials_chain: "true"
+    CLEARML__services__storage_credentials__aws__s3__region: us-east-1
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      apiserver:
+        condition: service_healthy
+
+  webserver:
+    image: *image
+    restart: unless-stopped
+    command: webserver
+    environment:
+      NGINX_FILESERVER_ADDRESS: http://127.0.0.1:8081
+      WEBSERVER__apiBaseUrl: '"/api"'
+      WEBSERVER__displayedServerUrls: ${DISPLAYED_URLS}
+    depends_on:
+      - apiserver
+
+  apiserver:
+    <<: *clearml
+    command: apiserver
+    healthcheck:
+      test: curl -fsS http://localhost:8008/debug.ping
+      interval: 10s
+      start_period: 10m
+      start_interval: 5s
+    depends_on:
+      - elasticsearch
+      - mongo
+      - redis
+
+  async_delete:
+    <<: *clearml
+    entrypoint: python3 -m jobs.async_urls_delete
+    environment:
+      <<: *settings
+      PYTHONPATH: /opt/clearml/apiserver
+    depends_on:
+      apiserver:
+        condition: service_healthy
+
+  # Runs what is in the queue services, such as sweeps: each task in its own container next to these.
+  agent-services:
+    image: clearml/clearml-agent-services:1.6.0-3
+    restart: unless-stopped
+    privileged: true
+    env_file: jobs.env
+    environment:
+      CLEARML_API_HOST: http://apiserver:8008
+      CLEARML_WORKER_ID: clearml-services
+      CLEARML_AGENT_NO_UPDATE: "1"
+      CLEARML_AGENT_DEFAULT_BASE_DOCKER: ubuntu:22.04
+      CLEARML_AGENT_EXTRA_DOCKER_ARGS: --network clearml_default
+      CLEARML_AGENT_DOCKER_HOST_MOUNT: /opt/clearml-server/agent:/root/.clearml
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./agent:/root/.clearml
+    depends_on:
+      apiserver:
+        condition: service_healthy
+
+  elasticsearch:
+    image: elasticsearch:8.19.9
+    restart: unless-stopped
+    stop_grace_period: 5m
+    environment:
+      bootstrap.memory_lock: "true"
+      cluster.name: clearml
+      cluster.routing.allocation.node_initial_primaries_recoveries: "500"
+      cluster.routing.allocation.disk.watermark.low: 500mb
+      cluster.routing.allocation.disk.watermark.high: 500mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 500mb
+      discovery.type: single-node
+      http.compression_level: "7"
+      node.name: clearml
+      reindex.remote.whitelist: "'*.*'"
+      xpack.security.enabled: "false"
+    ulimits:
+      memlock: -1
+      nofile: 65536
+    volumes:
+      - ./data/elastic:/usr/share/elasticsearch/data
+
+  mongo:
+    image: mongo:8.0.15
+    restart: unless-stopped
+    stop_grace_period: 5m
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200
+    volumes:
+      - ./data/mongo/db:/data/db
+      - ./data/mongo/configdb:/data/configdb
+
+  redis:
+    image: redis:8.2.3
+    restart: unless-stopped
+    stop_grace_period: 1m
+    volumes:
+      - ./data/redis:/data

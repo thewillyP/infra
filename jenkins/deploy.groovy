@@ -1,17 +1,30 @@
 def things = [
     'python-devenv': [
+        places: ['laptop', 'torch'],
         image: 'ghcr.io/thewillyp/python-devenv:3.13',
         command: 'devserver',
         ports: '2001 8888',
         sshPort: '2001',
     ],
     'haskell-devenv': [
+        places: ['laptop', 'torch'],
         image: 'ghcr.io/thewillyp/haskell-devenv:9.12',
         command: 'devserver',
         ports: '2003',
         sshPort: '2003',
     ],
+    'clearml-server': [
+        places: ['aws'],
+        image: '',
+        command: '',
+        ports: '',
+        sshPort: '',
+    ],
 ]
+
+if (!(params.WHERE in things[params.WHAT].places)) {
+    error("${params.WHAT} runs on ${things[params.WHAT].places.join(' or ')}, not on ${params.WHERE}.")
+}
 
 pipeline {
     agent {
@@ -31,7 +44,7 @@ pipeline {
     stages {
         stage('Run') {
             steps {
-                sh '"$ACTION"'
+                sh 'PATH="/usr/local/lib/$WHERE:$PATH"; "$ACTION"'
             }
         }
     }

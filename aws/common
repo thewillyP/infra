@@ -1,0 +1,36 @@
+#!/bin/bash
+# What start and stop share. The folder WHAT describes the thing for OpenTofu, and on-machine in it holds the scripts
+# that run on the machine itself.
+
+folder=/usr/local/lib/aws/$WHAT
+export AWS_REGION=us-east-1
+export TF_VAR_bucket=thewillyp-infra
+
+exec 9> "/tmp/aws-$WHAT.lock"
+if ! flock --nonblock 9; then echo "$WHAT is still being started or stopped."; exit 1; fi
+
+tofu() { command tofu -chdir="$folder" "$@"; }
+
+apply() { tofu apply -auto-approve -input=false -no-color -var "on=$1"; }
+
+run_on_machine() {
+    local machine=$1 script=$2 id status
+    local files=s3://$TF_VAR_bucket/$WHAT/on-machine
+
+    aws s3 cp --recursive --only-show-errors "$folder/on-machine" "$files"
+    echo "Waiting for the machine $machine."
+    until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$machine" \
+        --query 'InstanceInformationList[].PingStatus' --output text)" = Online ]; do sleep 5; done
+
+    id=$(aws ssm send-command --instance-ids "$machine" --document-name AWS-RunShellScript \
+        --parameters "executionTimeout=[\"43200\"],commands=[
+            \"aws s3 cp --recursive --only-show-errors $files /opt/$WHAT\",
+            \"BUCKET=$TF_VAR_bucket AWS_REGION=$AWS_REGION bash /opt/$WHAT/$script\"]" \
+        --query Command.CommandId --output text)
+    echo "Running $script on the machine. What it printed comes at the end."
+    until status=$(aws ssm list-command-invocations --command-id "$id" \
+        --query 'CommandInvocations[].Status' --output text) && [[ $status =~ Success|Failed|Cancelled|TimedOut ]]; do sleep 5; done
+    aws ssm get-command-invocation --command-id "$id" --instance-id "$machine" \
+        --query 'join(`\n`, [StandardOutputContent, StandardErrorContent])' --output text
+    [ "$status" = Success ]
+}

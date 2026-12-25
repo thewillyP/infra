@@ -1,4 +1,6 @@
 *
 !jenkins
+!aws
 !laptop
 !torch
+**/.terraform

@@ -1,0 +1,42 @@
+#!/bin/bash
+# Starts ClearML on this machine. If its data is not here yet, it comes from the copy in S3.
+set -euo pipefail
+cd "$(dirname "$0")"
+exec 9> lock; flock 9
+copy=clearml-server/data.tar.zst
+
+if ! docker compose version > /dev/null 2>&1; then
+    dnf install --assumeyes --quiet docker tar zstd
+    plugin=/usr/local/lib/docker/cli-plugins/docker-compose
+    curl -fsSL --create-dirs --output $plugin \
+        https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-linux-aarch64
+    echo "d26373b19e89160546d15407516cc59f453030d9bc5b43ba7faf16f7b4980137 $plugin" | sha256sum --check --quiet
+    chmod 755 $plugin
+    systemctl enable --now docker
+fi
+sysctl --quiet --write vm.max_map_count=262144
+
+settings() {
+    install --mode 600 /dev/null "$2"
+    aws ssm get-parameters-by-path --path "$1" --with-decryption --query 'Parameters[].[Name, Value]' --output text \
+        | while IFS=$'\t' read -r name value; do echo "${name##*/}=$value"; done > "$2"
+}
+settings /clearml/server .env
+settings /clearml/jobs jobs.env
+
+if [ ! -d data ]; then
+    rm -rf new && mkdir new
+    copies=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix $copy --no-paginate --query KeyCount)
+    if [ "$copies" = 0 ]; then
+        echo "There is no copy in S3 yet, so ClearML starts empty."
+        install --directory --owner 1000 new/data/elastic
+    else
+        aws s3 cp --only-show-errors "s3://$BUCKET/$copy" - | zstd --decompress \
+            | tar --extract --numeric-owner --directory new
+        echo "Loaded $(du --summarize --human-readable new/data | cut -f1) from S3."
+    fi
+    mv new/data data
+fi
+
+docker compose up --detach --quiet-pull --wait --wait-timeout 900
+echo "The disk is $(df --output=pcent . | tail -1 | tr -d ' ') full."
