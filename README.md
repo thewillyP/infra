@@ -50,6 +50,12 @@ It runs for a week, then start it again.
 4. The first time, a Tailscale link appears as well. Open it and log in.
 5. Turn the VPN off when it says so. The build turns green once the laptop reaches the helper over Tailscale.
 
+If the last step takes long, restart Tailscale: `tailscale down`, then `tailscale up`.
+
+The helper runs an SSH server in the `python-devenv` container, with `~/.ssh` from Torch. It accepts the keys in
+`~/.ssh/authorized_keys` there, so a key of the `torch` entry in `~/.ssh/config` must be in that file. From the
+container, `ssh $(hostname)` reaches the Torch machine itself, where Slurm works.
+
 On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows what the helper is doing.
 
 ## Change something

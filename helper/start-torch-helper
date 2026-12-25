@@ -3,11 +3,10 @@
 set -euo pipefail
 
 state=$HOME/torch-helper
-if [ ! -f "$state/key" ]; then ssh-keygen -q -t ed25519 -N '' -C laptop-helper -f "$state/key"; fi
 
-tar --create --directory /usr/local/lib/torch-helper submit job --directory "$state" key.pub \
+tar --create --directory /usr/local/lib/torch-helper submit job \
     | SSH_ASKPASS=ask-pin SSH_ASKPASS_REQUIRE=force \
-        ssh -o ControlPath=none -o StrictHostKeyChecking=yes -o NumberOfPasswordPrompts=1 torch '
+        ssh -o ControlPath=none -o NumberOfPasswordPrompts=1 torch '
             mkdir -p ~/.torch-helper
             chmod 700 ~/.torch-helper
             tar --extract --directory ~/.torch-helper && ~/.torch-helper/submit' \
@@ -20,17 +19,18 @@ Host torch-helper
     HostName $address
     HostKeyAlias torch-helper
     Port 28022
-    User $user
-    IdentityFile $state/key
+    User root
+$(ssh -G torch | sed -n 's/^identityfile /    IdentityFile /p')
     UserKnownHostsFile $state/known_hosts
     BatchMode yes
     ConnectTimeout 10
 END
 
 echo "The Torch helper is running. You can turn the VPN off now."
-echo "Checking that the laptop reaches it over Tailscale."
+echo "Checking that the laptop reaches it over Tailscale. If this takes long, restart Tailscale on the laptop."
 for try in {1..30}; do
     if ssh -q -F "$state/config" torch-helper true; then break; fi
     sleep 5
 done
-ssh -F "$state/config" torch-helper 'squeue --user "$USER" --name torch-helper'
+ssh -F "$state/config" torch-helper "ssh -o BatchMode=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no \
+    -l $user \$(hostname) squeue --user $user --name torch-helper"
