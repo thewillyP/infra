@@ -1,0 +1,28 @@
+jenkins:
+  systemMessage: "One page of buttons: what, where, start or stop"
+  numExecutors: 0
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  nodes:
+    - permanent:
+        name: laptop
+        labelString: laptop
+        remoteFS: .
+        numExecutors: 2
+        mode: EXCLUSIVE
+        launcher: inbound
+        retentionStrategy: always
+
+unclassified:
+  location:
+    url: http://localhost:8080/
+
+jobs:
+  - file: /usr/local/jenkins/jobs.groovy

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Connects to Jenkins as the helper named in HELPER_NAME and waits for work.
+set -euo pipefail
+
+until curl -fsS "$JENKINS_URL/jnlpJars/agent.jar" -o agent.jar; do sleep 2; done
+
+curl -fsS -K <(printf 'user = "admin:%s"\n' "$JENKINS_ADMIN_PASSWORD") \
+    "$JENKINS_URL/computer/$HELPER_NAME/jenkins-agent.jnlp" \
+    | sed -n 's/.*<application-desc[^>]*><argument>\([0-9a-f]*\)<.*/\1/p' > secret
+
+exec java -jar agent.jar -url "$JENKINS_URL/" -name "$HELPER_NAME" -secret @secret -webSocket -workDir "$PWD"
