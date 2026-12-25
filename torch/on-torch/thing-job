@@ -20,6 +20,8 @@ if [ ! -f "$disk" ]; then
     gunzip --stdout /share/apps/overlay-fs-ext3/overlay-50G-10M.ext3.gz > "$disk.new"
     mv "$disk.new" "$disk"
 fi
+echo "Checking the disk file. After an unclean stop this can take a few minutes."
+e2fsck -p "$disk" || [ $? -lt 4 ]
 
 options=()
 if [ "$GPU" = true ]; then options+=(--nv); fi
@@ -30,8 +32,11 @@ singularity exec --fakeroot --containall --cleanenv --no-home "${options[@]}" \
     --bind "$HOME/dev":/root/dev \
     --bind "$HOME/.ssh":/root/.ssh \
     "docker://$IMAGE" "$COMMAND" &
+container=$!
+# When the job is stopped, give the container time to close its disk file.
+trap 'wait $container' TERM
 until (: < /dev/tcp/127.0.0.1/"$SSH_PORT") 2> /dev/null; do
-    kill -0 $!
+    kill -0 $container
     sleep 1
 done
 
