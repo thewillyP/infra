@@ -27,7 +27,8 @@ singularity exec "$image" tailscale --socket="$socket" lock status
 
 echo "Copying Java and the Jenkins helper."
 singularity exec docker://jenkins/inbound-agent:3398.v6017b_7079644-2-jdk21 \
-    tar --create --directory /opt/java --transform 's/^openjdk/java/' openjdk --directory /usr/share/jenkins agent.jar \
+    tar --create --exclude openjdk/legal --transform 's/^openjdk/java/' \
+        --directory /opt/java openjdk --directory /usr/share/jenkins agent.jar \
     | tar --extract
 
 cat > ssh_config <<END
