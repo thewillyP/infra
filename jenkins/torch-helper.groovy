@@ -29,5 +29,16 @@ pipeline {
                 }
             }
         }
+        stage('Check') {
+            agent {
+                label {
+                    label 'torch'
+                    retries 2
+                }
+            }
+            steps {
+                sh 'hostname && squeue --user "$USER"'
+            }
+        }
     }
 }

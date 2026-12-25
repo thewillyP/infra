@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs on Torch: replaces the old helper and waits for the new one. Prints the user, address and host key to log in with.
+# Runs on Torch: replaces the old helper and waits for the new one. Prints the address and host key to log in with.
 set -euo pipefail
 cd ~/.torch-helper
 

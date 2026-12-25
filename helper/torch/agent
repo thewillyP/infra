@@ -1,0 +1,7 @@
+#!/bin/bash
+# The Jenkins helper on Torch. Runs on the machine itself, where Slurm works, and takes its orders from Jenkins over the
+# login that started it.
+set -euo pipefail
+cd ~/.torch-helper
+
+exec java/bin/java -jar agent.jar

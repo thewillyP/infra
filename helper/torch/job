@@ -6,8 +6,8 @@
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=4G
 #SBATCH --time=7-00:00:00
-# Joins Tailscale from inside Torch and runs an SSH server in a container for the laptop helper. From the container,
-# ssh to $(hostname) reaches this machine, where Slurm works.
+# Lets Jenkins in to start its helper here: joins Tailscale and runs an SSH server in a container. From the container,
+# ssh torch-base reaches this machine, where Slurm works.
 set -euo pipefail
 cd ~/.torch-helper
 
@@ -25,17 +25,34 @@ echo "Joining Tailscale. If a link appears here, open it and log in. That is nee
 singularity exec "$image" tailscale --socket="$socket" up --reset --hostname=torch-helper --accept-risk=lose-ssh
 singularity exec "$image" tailscale --socket="$socket" lock status
 
+echo "Copying Java and the Jenkins helper."
+singularity exec docker://jenkins/inbound-agent:3398.v6017b_7079644-2-jdk21 \
+    tar --create --directory /opt/java --transform 's/^openjdk/java/' openjdk --directory /usr/share/jenkins agent.jar \
+    | tar --extract
+
+cat > ssh_config <<END
+Host torch-base
+    HostName $(hostname)
+    User $USER
+    BatchMode yes
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR
+END
+
 if (: < /dev/tcp/127.0.0.1/28022) 2> /dev/null; then echo "Port 28022 is taken on $(hostname). Press again."; exit 1; fi
 echo "Starting the SSH server. The first time, Torch downloads its container, which can take a while."
 if [ ! -f host_key ]; then ssh-keygen -q -t ed25519 -N '' -f host_key; fi
 singularity exec --fakeroot --writable-tmpfs --containall --cleanenv --no-home \
     --bind "$HOME/.ssh":/root/.ssh \
     --bind "$PWD/host_key":/root/host_key \
+    --bind "$PWD/ssh_config":/etc/ssh/ssh_config.d/torch-base.conf \
     docker://ghcr.io/thewillyp/python-devenv:3.13 \
     bash -c 'sed -i "s/^sshd:x:[0-9]*:[0-9]*:/sshd:x:0:0:/" /etc/passwd
              sed -i "/^tty:/d" /etc/group
              exec /usr/sbin/sshd -D -e -p 28022 -h /root/host_key \
                  -o ListenAddress=127.0.0.1 \
+                 -o ClientAliveInterval=30 \
                  -o PasswordAuthentication=no \
                  -o KbdInteractiveAuthentication=no \
                  -o UsePAM=no' &
@@ -46,5 +63,5 @@ done
 kill -0 $!
 
 address=$(singularity exec "$image" tailscale --socket="$socket" ip -4)
-echo "$USER $address $(cut -d ' ' -f 1,2 host_key.pub)" > ready
+echo "$address $(cut -d ' ' -f 1,2 host_key.pub)" > ready
 wait -n

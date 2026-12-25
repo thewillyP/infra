@@ -2,8 +2,8 @@
 
 One page of buttons that starts and stops things in different places.
 
-Jenkins runs in Docker on the laptop and only holds the buttons. The laptop helper, a container next to it, does the
-work. For Torch it logs in to a second helper that runs there as a Slurm job. Jenkins opens on this computer only.
+Jenkins runs in Docker on the laptop and only holds the buttons. Each place has its own helper that does the work there:
+a container next to Jenkins for the laptop, and a Slurm job for Torch. Jenkins opens on this computer only.
 
 | what | where |
 |---|---|
@@ -26,7 +26,7 @@ docker compose up --build --detach
 Both run in the background and start again by themselves whenever Docker starts. `docker compose down` stops
 them. If a button waits forever, `docker compose logs laptop` shows what the helper is doing.
 
-The helper controls Docker on this computer and can read `~/.ssh`.
+The laptop helper controls Docker on this computer. Jenkins and the laptop helper can read `~/.ssh`.
 
 ## Press a button
 
@@ -41,24 +41,26 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 
 ## Start the helper on Torch
 
-Torch wants the VPN and a Microsoft login. The helper on Torch joins Tailscale, so only starting it needs these two.
-It runs for a week, then start it again.
+Torch wants the VPN and a Microsoft login. The Slurm job joins Tailscale, so only starting it needs these two. It runs
+for a week, then start it again.
 
 1. Turn on the VPN and Tailscale. `ssh torch` must be set up in `~/.ssh/config`.
 2. Choose `start-torch-helper`, then `Build Now`, and open the `Console Output` of the new build.
 3. Open the Microsoft link it shows, type the PIN and log in. Then click `I logged in`.
 4. The first time, a Tailscale link appears as well. Open it and log in.
-5. Turn the VPN off when it says so. The build turns green once the laptop reaches the helper over Tailscale.
+5. Turn the VPN off when it says so. The build turns green once the helper on Torch has run its first order.
 
 If the last step takes long, restart Tailscale: `tailscale down`, then `tailscale up`.
 
-The helper runs an SSH server in the `python-devenv` container, with `~/.ssh` from Torch. It accepts the keys in
-`~/.ssh/authorized_keys` there, so a key of the `torch` entry in `~/.ssh/config` must be in that file. From the
-container, `ssh $(hostname)` reaches the Torch machine itself, where Slurm works.
+The Slurm job runs an SSH server in the `python-devenv` container, with `~/.ssh` from Torch. It accepts the keys in
+`~/.ssh/authorized_keys` there, so a key of the `torch` entry in `~/.ssh/config` must be in that file. Through it,
+Jenkins starts its helper on the Torch machine itself, where Slurm works. After a lost connection, Jenkins connects
+again by itself. If the helper stays offline, open `Manage Jenkins`, `Nodes`, `torch`, `Log`.
 
-On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows what the helper is doing.
+On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows what the Slurm job is doing.
 
 ## Change something
 
 The buttons are in `jenkins/jobs.groovy`. What they do is in `jenkins/deploy.groovy` and `jenkins/torch-helper.groovy`.
-The part that runs on Torch is in `helper/torch`. After a change, run `docker compose up --build --detach` again.
+The helpers are listed in `jenkins/casc.yaml`, and the part that runs on Torch is in `helper/torch`. After a change, run
+`docker compose up --build --detach` again.

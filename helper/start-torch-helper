@@ -1,10 +1,10 @@
 #!/bin/bash
-# Logs in to Torch, starts the helper there, and checks that the laptop reaches it over Tailscale.
+# Logs in to Torch, opens the way in for Jenkins there, and checks that the laptop gets through over Tailscale.
 set -euo pipefail
 
 state=$HOME/torch-helper
 
-tar --create --directory /usr/local/lib/torch-helper submit job \
+tar --create --directory /usr/local/lib/torch-helper submit job agent \
     | SSH_ASKPASS=ask-pin SSH_ASKPASS_REQUIRE=force \
         ssh -o ControlPath=none -o NumberOfPasswordPrompts=1 torch '
             mkdir -p ~/.torch-helper
@@ -12,7 +12,7 @@ tar --create --directory /usr/local/lib/torch-helper submit job \
             tar --extract --directory ~/.torch-helper && ~/.torch-helper/submit' \
     > answer
 
-read -r user address host_key < <(tail --lines 1 answer)
+read -r address host_key < <(tail --lines 1 answer)
 echo "torch-helper $host_key" > "$state/known_hosts"
 cat > "$state/config" <<END
 Host torch-helper
@@ -24,13 +24,13 @@ $(ssh -G torch | sed -n 's/^identityfile /    IdentityFile /p')
     UserKnownHostsFile $state/known_hosts
     BatchMode yes
     ConnectTimeout 10
+    ServerAliveInterval 10
 END
 
-echo "The Torch helper is running. You can turn the VPN off now."
-echo "Checking that the laptop reaches it over Tailscale. If this takes long, restart Tailscale on the laptop."
+echo "You can turn the VPN off now."
+echo "Checking that the laptop reaches Torch over Tailscale. If this takes long, restart Tailscale on the laptop."
 for try in {1..30}; do
     if ssh -q -F "$state/config" torch-helper true; then break; fi
     sleep 5
 done
-ssh -F "$state/config" torch-helper "ssh -o BatchMode=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no \
-    -l $user \$(hostname) squeue --user $user --name torch-helper"
+ssh -F "$state/config" torch-helper ssh torch-base .torch-helper/java/bin/java -version

@@ -8,6 +8,8 @@ services:
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?put it in the file .env}
     volumes:
       - jenkins_home:/var/jenkins_home
+      - ${HOME}/.ssh:/root/.ssh:ro
+      - torch_helper:/root/torch-helper:ro
 
   laptop:
     build: helper

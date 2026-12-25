@@ -19,6 +19,22 @@ jenkins:
         mode: EXCLUSIVE
         launcher: inbound
         retentionStrategy: always
+    - permanent:
+        name: torch
+        labelString: torch
+        remoteFS: jenkins
+        numExecutors: 2
+        mode: EXCLUSIVE
+        launcher:
+          command:
+            command: /usr/local/jenkins/connect-torch
+        retentionStrategy: always
+
+# Lets Jenkins run connect-torch. The value is: printf system-command:/usr/local/jenkins/connect-torch | sha512sum
+security:
+  scriptApproval:
+    approvedScriptHashes:
+      - SHA512:859ac35cfc88dce54f4b7075de8fd37a75175384d76c88a986d8ffc7fae7166edadae3de1b542367eb9ba14743c30b16d8fdc0329b43a68464054400b8a38e75
 
 unclassified:
   location:
