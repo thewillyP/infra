@@ -1,0 +1,15 @@
+# Joins Tailscale under the name given. A Slurm job uses it with source. The folder tailscale keeps the login.
+image=docker://tailscale/tailscale:v1.98.10
+socket=$SLURM_TMPDIR/tailscale.sock
+tailscale() { singularity exec "$image" tailscale --socket="$socket" "$@"; }
+
+singularity exec "$image" tailscaled --tun=userspace-networking --statedir="$PWD/tailscale" --socket="$socket" \
+    2> tailscale.log &
+until [ -S "$socket" ]; do
+    if ! kill -0 $!; then tail tailscale.log; exit 1; fi
+    sleep 1
+done
+
+echo "Joining Tailscale. If a link appears here, open it and log in. That is needed the first time only."
+tailscale up --reset --hostname="$1" --accept-risk=lose-ssh
+tailscale lock status

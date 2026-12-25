@@ -4,12 +4,12 @@ set -euo pipefail
 
 state=$HOME/torch-helper
 
-tar --create --directory /usr/local/lib/torch-helper submit job agent \
+(cd /usr/local/lib/torch-helper && tar --create *) \
     | SSH_ASKPASS=ask-pin SSH_ASKPASS_REQUIRE=force \
         ssh -o ControlPath=none -o NumberOfPasswordPrompts=1 torch '
             mkdir -p ~/.torch-helper
             chmod 700 ~/.torch-helper
-            tar --extract --directory ~/.torch-helper && ~/.torch-helper/submit' \
+            tar --extract --directory ~/.torch-helper && ~/.torch-helper/start-helper' \
     > answer
 
 read -r address host_key < <(tail --lines 1 answer)

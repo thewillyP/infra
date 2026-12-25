@@ -7,7 +7,7 @@ a container next to Jenkins for the laptop, and a Slurm job for Torch. Jenkins o
 
 | what | where |
 |---|---|
-| `python-devenv` | `laptop` |
+| `python-devenv` | `laptop`, `torch` |
 
 ## Start it
 
@@ -39,6 +39,15 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 - `~/dev` appears as `/root/dev`. The home folder is kept in the Docker volume `python-devenv-home`.
 - Anything outside these two folders is gone after stop.
 
+`python-devenv` on Torch:
+
+- The helper on Torch must be running, see below. `GPU` and `HOURS` count only here. The box gets 4 CPUs and 24 GB.
+- The first time, a Tailscale link appears. Open it and log in. If the output then says the node is locked out, run the
+  `tailscale lock sign` command it shows on the laptop.
+- Log in with `ssh -p 2001 root@python-devenv-remote`. It accepts the keys in `~/.ssh/authorized_keys` on Torch.
+- `~/dev` on Torch appears as `/root/dev`. Everything else is kept in `/scratch/$USER/python-devenv.ext3`.
+- While Slurm looks for a machine, the button waits. You can close the page.
+
 ## Start the helper on Torch
 
 Torch wants the VPN and a Microsoft login. The Slurm job joins Tailscale, so only starting it needs these two. It runs
@@ -61,6 +70,9 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
 
 ## Change something
 
-The buttons are in `jenkins/jobs.groovy`. What they do is in `jenkins/deploy.groovy` and `jenkins/torch-helper.groovy`.
-The helpers are listed in `jenkins/casc.yaml`, and the part that runs on Torch is in `helper/torch`. After a change, run
-`docker compose up --build --detach` again.
+- `jenkins/jobs.groovy` has the buttons. `jenkins/deploy.groovy` has the list of things: image, command and ports.
+- `laptop` and `torch` have one place each. `start` and `stop` in there do the work.
+- `torch/on-torch` is copied to Torch each time Jenkins connects to it, so a change there needs no VPN.
+- `jenkins/casc.yaml` has the list of helpers.
+
+After a change, run `docker compose up --build --detach` again.

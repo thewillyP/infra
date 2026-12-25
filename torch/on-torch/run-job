@@ -1,0 +1,20 @@
+#!/bin/bash
+# Submits a Slurm job from the present folder and shows its log. Ends when the job has written the file ready.
+set -euo pipefail
+
+rm -f ready
+: > log
+# Without its cookie, Jenkins leaves the job alone when the button is done.
+id=$(env --unset=JENKINS_NODE_COOKIE sbatch --parsable --output "$PWD/log" "$@")
+echo "Slurm job $id waits for a machine." >&2
+
+tail --follow log >&2 &
+trap "kill $!" EXIT
+until [ -s ready ]; do
+    if jobs=$(squeue --noheader --job "$id") && [ -z "$jobs" ]; then
+        echo "Slurm job $id stopped too early." >&2
+        exit 1
+    fi
+    sleep 5
+done
+cat ready

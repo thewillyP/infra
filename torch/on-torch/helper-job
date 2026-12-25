@@ -11,19 +11,7 @@
 set -euo pipefail
 cd ~/.torch-helper
 
-image=docker://tailscale/tailscale:v1.98.10
-socket=$SLURM_TMPDIR/tailscale.sock
-
-singularity exec "$image" tailscaled --tun=userspace-networking --statedir="$PWD/tailscale" --socket="$socket" \
-    2> tailscale.log &
-until [ -S "$socket" ]; do
-    if ! kill -0 $!; then tail tailscale.log; exit 1; fi
-    sleep 1
-done
-
-echo "Joining Tailscale. If a link appears here, open it and log in. That is needed the first time only."
-singularity exec "$image" tailscale --socket="$socket" up --reset --hostname=torch-helper --accept-risk=lose-ssh
-singularity exec "$image" tailscale --socket="$socket" lock status
+source ./join-tailscale torch-helper
 
 echo "Copying Java and the Jenkins helper."
 singularity exec docker://jenkins/inbound-agent:3398.v6017b_7079644-2-jdk21 \
@@ -63,6 +51,6 @@ until (: < /dev/tcp/127.0.0.1/28022) 2> /dev/null; do
 done
 kill -0 $!
 
-address=$(singularity exec "$image" tailscale --socket="$socket" ip -4)
+address=$(tailscale ip -4)
 echo "$address $(cut -d ' ' -f 1,2 host_key.pub)" > ready
 wait -n

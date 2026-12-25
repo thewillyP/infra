@@ -1,0 +1,36 @@
+#!/bin/bash
+#SBATCH --account=torch_pr_466_general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+# Runs WHAT in its container and joins Tailscale as WHAT-remote. The container's home folder is kept in a disk file.
+set -euo pipefail
+
+if (: < /dev/tcp/127.0.0.1/"$SSH_PORT") 2> /dev/null; then
+    echo "Port $SSH_PORT is taken on $(hostname). Press again."
+    exit 1
+fi
+source ../join-tailscale "$WHAT-remote"
+
+disk=/scratch/$USER/$WHAT.ext3
+if [ ! -f "$disk" ]; then
+    echo "Making the disk file for the home folder. This happens once and can take some minutes."
+    gunzip --stdout /share/apps/overlay-fs-ext3/overlay-50G-10M.ext3.gz > "$disk.new"
+    mv "$disk.new" "$disk"
+fi
+
+options=()
+if [ "$GPU" = true ]; then options+=(--nv); fi
+echo "Starting $WHAT. After an update of its image, Torch downloads it first."
+singularity exec --fakeroot --containall --cleanenv --no-home "${options[@]}" \
+    --overlay "$disk" \
+    --bind "$SLURM_TMPDIR":/tmp \
+    --bind "$HOME/dev":/root/dev \
+    --bind "$HOME/.ssh":/root/.ssh \
+    "docker://$IMAGE" "$COMMAND" &
+until (: < /dev/tcp/127.0.0.1/"$SSH_PORT") 2> /dev/null; do
+    kill -0 $!
+    sleep 1
+done
+
+echo "Running on $(hostname). Log in with: ssh -p $SSH_PORT root@$WHAT-remote" > ready
+wait -n

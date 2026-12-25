@@ -1,6 +1,8 @@
 services:
   jenkins:
-    build: jenkins
+    build:
+      context: .
+      dockerfile: jenkins/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8245:8080"
@@ -12,7 +14,9 @@ services:
       - torch_helper:/root/torch-helper:ro
 
   laptop:
-    build: helper
+    build:
+      context: .
+      dockerfile: laptop/Dockerfile
     restart: unless-stopped
     environment:
       HELPER_NAME: laptop

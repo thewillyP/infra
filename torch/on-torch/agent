@@ -3,5 +3,6 @@
 # login that started it.
 set -euo pipefail
 cd ~/.torch-helper
+export PATH=$PWD:$PATH
 
 exec java/bin/java -jar agent.jar

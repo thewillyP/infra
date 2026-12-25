@@ -1,0 +1,7 @@
+#!/bin/bash
+# Stops WHAT on Torch.
+set -euo pipefail
+
+if [ -z "$(squeue --noheader --user "$USER" --name "$WHAT")" ]; then echo "$WHAT is not on Torch."; exit 1; fi
+scancel --user "$USER" --name "$WHAT"
+while [ -n "$(squeue --noheader --user "$USER" --name "$WHAT")" ]; do sleep 2; done

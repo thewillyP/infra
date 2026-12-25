@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stops WHAT on this computer.
+set -euo pipefail
+
+docker stop "$WHAT"

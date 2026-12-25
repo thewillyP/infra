@@ -2,8 +2,10 @@ pipelineJob('deploy') {
     description('Start or stop one thing in one place')
     parameters {
         choiceParam('WHAT', ['python-devenv'], 'the thing')
-        choiceParam('WHERE', ['laptop'], 'the place')
+        choiceParam('WHERE', ['laptop', 'torch'], 'the place')
         choiceParam('ACTION', ['start', 'stop'], '')
+        booleanParam('GPU', false, 'Torch only: ask for a GPU')
+        stringParam('HOURS', '6', 'Torch only: stop after this many hours')
     }
     definition {
         cps {

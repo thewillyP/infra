@@ -1,0 +1,14 @@
+#!/bin/bash
+# Starts WHAT on Torch as a Slurm job.
+set -euo pipefail
+mkdir -p ~/.torch-helper/"$WHAT"
+cd ~/.torch-helper/"$WHAT"
+
+if [ -n "$(squeue --noheader --user "$USER" --name "$WHAT")" ]; then
+    echo "$WHAT is already on Torch. Stop it first."
+    exit 1
+fi
+
+options=(--job-name "$WHAT" --time "$HOURS:00:00" --cpus-per-task 4 --mem 24G)
+if [ "$GPU" = true ]; then options+=(--gres gpu:1); fi
+../run-job "${options[@]}" ../thing-job

@@ -7,7 +7,7 @@ ENV HOME=/root
 WORKDIR /root/helper
 
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
-COPY --chmod=755 connect ask-pin start-torch-helper /usr/local/bin/
-COPY --chmod=755 torch/ /usr/local/lib/torch-helper/
+COPY --chmod=755 laptop/connect laptop/start laptop/stop torch/ask-pin torch/start-torch-helper /usr/local/bin/
+COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
 
 ENTRYPOINT ["connect"]

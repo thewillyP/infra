@@ -1,0 +1,9 @@
+#!/bin/bash
+# Replaces the old helper job with a new one. Prints the address and host key to log in with.
+set -euo pipefail
+cd ~/.torch-helper
+
+scancel --user "$USER" --name torch-helper
+while [ -n "$(squeue --noheader --user "$USER" --name torch-helper)" ]; do sleep 2; done
+
+./run-job helper-job

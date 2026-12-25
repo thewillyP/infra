@@ -1,0 +1,16 @@
+#!/bin/bash
+# Starts WHAT on this computer as a Docker container.
+set -euo pipefail
+
+options=()
+for port in $PORTS; do options+=(--publish "127.0.0.1:$port:$port"); done
+
+keys=$(cat ~/.ssh/*.pub)
+docker run --detach --rm --pull always --name "$WHAT" "${options[@]}" \
+    --volume "$WHAT-home:/root" \
+    --volume "$LAPTOP_HOME/dev:/root/dev" \
+    "$IMAGE" "$COMMAND"
+echo "$keys" | docker exec --interactive "$WHAT" \
+    bash -c 'install -d -m 700 /root/.ssh && cat > /root/.ssh/authorized_keys'
+
+echo "Running. Log in with: ssh -p $SSH_PORT root@localhost"
