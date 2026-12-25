@@ -5,6 +5,12 @@ def things = [
         ports: '2001 8888',
         sshPort: '2001',
     ],
+    'haskell-devenv': [
+        image: 'ghcr.io/thewillyp/haskell-devenv:9.12',
+        command: 'devserver',
+        ports: '2003',
+        sshPort: '2003',
+    ],
 ]
 
 pipeline {

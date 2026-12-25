@@ -8,6 +8,7 @@ a container next to Jenkins for the laptop, and a Slurm job for Torch. Jenkins o
 | what | where |
 |---|---|
 | `python-devenv` | `laptop`, `torch` |
+| `haskell-devenv` | `laptop`, `torch` |
 
 ## Start it
 
@@ -51,6 +52,26 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 - `~/dev` on Torch appears as `/root/dev`. Everything else is kept in `/scratch/$USER/python-devenv.ext3`.
 - While Slurm looks for a machine, the button waits. You can close the page.
 
+`haskell-devenv` works the same way in both places, with port 2003 and its own home folder. It also has a desktop for
+programs that open a window. Put this into `~/.ssh/config` once:
+
+```
+Host haskell-devenv
+    HostName 127.0.0.1
+    Port 2003
+    User root
+    LocalForward 5901 /tmp/desktop
+
+Host haskell-devenv-remote
+    Port 2003
+    User root
+    LocalForward 5902 /tmp/desktop
+```
+
+While `ssh haskell-devenv` is open, `open vnc://localhost:5901` shows the desktop in Screen Sharing. The password is
+`haskell`, which is no secret because only SSH leads there. For the one on Torch it is `ssh haskell-devenv-remote` and
+port 5902.
+
 ## Start the helper on Torch
 
 Torch wants the VPN and a Microsoft login. The Slurm job joins Tailscale, so only starting it needs these two. It runs
@@ -73,9 +94,11 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
 
 ## Change something
 
-- `jenkins/jobs.groovy` has the buttons. `jenkins/deploy.groovy` has the list of things: image, command and ports.
+- `jenkins/deploy.groovy` has the list of things: image, command and ports. Jenkins reads it from this folder at every
+  press, so save it and press.
+- `jenkins/jobs.groovy` has the buttons. A new thing needs its name there as well.
 - `laptop` and `torch` have one place each. `start` and `stop` in there do the work.
 - `torch/on-torch` is copied to Torch each time Jenkins connects to it, so a change there needs no VPN.
 - `jenkins/casc.yaml` has the list of helpers.
 
-After a change, run `docker compose up --build --detach` again.
+After a change to anything but `jenkins/deploy.groovy`, run `docker compose up --build --detach` again.

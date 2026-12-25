@@ -1,7 +1,7 @@
 pipelineJob('deploy') {
     description('Start or stop one thing in one place')
     parameters {
-        choiceParam('WHAT', ['python-devenv'], 'the thing')
+        choiceParam('WHAT', ['python-devenv', 'haskell-devenv'], 'the thing')
         choiceParam('WHERE', ['laptop', 'torch'], 'the place')
         choiceParam('ACTION', ['start', 'stop'], '')
         booleanParam('GPU', false, 'Torch only: ask for a GPU')
@@ -9,8 +9,8 @@ pipelineJob('deploy') {
     }
     definition {
         cps {
-            script(new File('/usr/local/jenkins/deploy.groovy').text)
-            sandbox(true)
+            script("evaluate(new File('/infra/jenkins/deploy.groovy').text)")
+            sandbox(false)
         }
     }
 }
