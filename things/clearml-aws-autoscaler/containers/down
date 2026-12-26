@@ -1,0 +1,42 @@
+#!/bin/bash
+# Ends the autoscaler and deletes every machine for a job, also if the job still runs.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+bash get-settings
+if [ ! -s autoscaler.env ]; then echo "The autoscaler was never started."; exit; fi
+
+trap 'echo "MACHINES FOR JOBS MAY STILL BE ON AND COST MONEY. The AWS website shows them under EC2, Instances."' EXIT
+docker compose down
+
+while IFS= read -r setting; do export "$setting"; done < <(grep -E '^(AWS_|MACHINE_NAME)' autoscaler.env)
+machines() {
+    aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' --output text \
+        --filters "Name=tag:Name,Values=$MACHINE_NAME" "Name=instance-state-name,Values=$1"
+}
+disks() {
+    aws ec2 describe-volumes --filters "Name=tag:Name,Values=$MACHINE_NAME" --query 'Volumes[].VolumeId' --output text
+}
+
+# A machine that was only just started can be missing in the list, so nothing must be there three times in a row.
+gone=0
+for try in {1..120}; do
+    on=$(machines pending,running,stopping,stopped)
+    if [ -n "$on" ]; then
+        echo "Deleting $on"
+        aws ec2 terminate-instances --instance-ids $on > /dev/null
+    fi
+    left=$(machines pending,running,stopping,stopped,shutting-down)$(disks)
+    if [ -z "$left" ]; then gone=$((gone + 1)); else gone=0; fi
+    if [ $gone = 3 ]; then break; fi
+    sleep 5
+done
+if [ $gone != 3 ]; then echo "Still there: $left"; exit 1; fi
+trap - EXIT
+echo "AWS has no machine and no disk for jobs any more."
+
+if bash server-answers; then
+    docker compose run --rm autoscaler uv run --locked --script autoscaler.py end-jobs
+else
+    echo "clearml-server is off, so a job that was running still looks like it there. It notices within two hours."
+fi

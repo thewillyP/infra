@@ -5,10 +5,10 @@ cd "$(dirname "$0")"
 source ./settings
 exec 9> lock; flock 9
 
-if [ -z "$COPY" ]; then exec bash containers/down; fi
+bash containers/down
+if [ -z "$COPY" ]; then exit; fi
 if [ ! -d containers/data ]; then echo "There is no data here, so there is nothing to save."; exit; fi
 
-bash containers/down
 cd containers
 size=$(du --summarize --bytes data | cut -f1)
 tar --create --numeric-owner data | zstd --threads=0 \

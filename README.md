@@ -11,6 +11,7 @@ the laptop and for AWS, and a Slurm job for Torch. Jenkins opens on this compute
 | `haskell-devenv` | `laptop`, `torch`, `aws` |
 | `clearml-server` | `laptop`, `aws` |
 | `clearml-slurm-autoscaler` | `torch` |
+| `clearml-aws-autoscaler` | `laptop`, `aws` |
 
 ## Start it
 
@@ -191,6 +192,43 @@ Jobs need the keys under `/clearml/jobs/` in the AWS Parameter Store. At every s
 and saves them on Torch in `~/.torch-helper/clearml-slurm-autoscaler/keys`, a file only your account can open. Jobs read
 that file when they begin, so delete it only when none are left. The AWS key in it reaches nothing but the files of
 jobs. The key in `~/.aws` never leaves the laptop. Jenkins never sees either of them.
+
+## ClearML jobs on AWS
+
+`clearml-aws-autoscaler` runs the tasks of the ClearML queues `aws` and `aws-gpu`. It starts a machine on AWS for each
+waiting job, and deletes machines that have had no job for 5 minutes. It is ClearML's own autoscaler with a few lines
+around it.
+
+- `clearml-server` must be on. Start the autoscaler in the same place as `clearml-server`. It can be on in only one
+  place at a time. On the laptop it uses the memory of one small program. On AWS it gets a small machine of its own for
+  about $0.02 an hour.
+- Send a job to the queue `aws` or `aws-gpu`. It takes some minutes to start, because the new machine first installs
+  ClearML's agent and downloads the image of the job. While a machine has nothing to do, the next job starts at once.
+- The queues are in `things/clearml-aws-autoscaler/queues.yaml`: the kind of machine, its disk, how many there may be at
+  once, and the 5 minutes. After a change, run `docker compose up --build --detach` and press start again. This does not
+  touch jobs that run.
+
+| queue | machine | most at once | cost of each, an hour |
+|---|---|---|---|
+| `aws` | 4 CPUs, 16 GB, disk of 50 GB | 5 | $0.18 |
+| `aws-gpu` | 4 CPUs, 16 GB, one NVIDIA L4 with 24 GB, disk of 100 GB | 2 | $0.82 |
+
+- **Stop deletes all these machines, also those with a job on them.** ClearML then shows these jobs as aborted. Jobs
+  that still wait stay in the queue until the next start.
+- Turn off this one first and `clearml-server` after it. The other way round, the machines are deleted too, but ClearML
+  shows the jobs as running for up to two hours.
+- If stop says that machines may still be on, press it again. On the AWS website they are under `EC2`, `Instances`, with
+  the name `clearml-aws-job`.
+- If the laptop is off or asleep, running jobs go on, but no machine is started or deleted. A machine then deletes
+  itself after 20 minutes without a job. A job that never ends keeps its machine on.
+- If AWS refuses a machine, for example because of a limit of the account, the job waits and the autoscaler tries again
+  every 30 seconds. `docker logs clearml-aws-autoscaler` on the laptop shows what it does.
+- A task needs a container image. The two settings at the end of the `Dockerfile` of `meta_learn` make the agent use the
+  packages in the image as they are. Everything a job writes outside S3 is gone with the machine.
+
+The machines are Ubuntu, because ClearML's start script is made for it. Nothing can connect to them from the internet,
+and they have no rights on AWS. The jobs get the keys under `/clearml/jobs/`, as on Torch. The autoscaler has an AWS key
+of its own, under `/clearml/aws-autoscaler/`, which can only start the machines in `queues.yaml` and delete them again.
 
 ## Start the helper on Torch
 

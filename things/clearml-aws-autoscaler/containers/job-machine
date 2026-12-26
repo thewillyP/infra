@@ -1,0 +1,20 @@
+# ClearML runs this on each new machine for jobs, before it starts its agent. autoscaler.py puts the keys above it, as
+# the file /root/jobs.env.
+
+# The machine deletes itself after 20 minutes without a job. Usually the autoscaler does it much earlier. This is for
+# when the autoscaler is gone or the agent does not start.
+systemd-run --unit delete-without-job bash -c '
+    quiet=0
+    while [ $quiet -lt 20 ]; do
+        sleep 60
+        if [ -n "$(docker ps --quiet)" ]; then quiet=0; else quiet=$((quiet + 1)); fi
+    done
+    shutdown now'
+
+if ! command -v docker; then apt-get install --yes docker.io; fi
+
+# What comes from here on goes to a log, and the keys must not.
+set +x
+set -a
+source /root/jobs.env
+set +a

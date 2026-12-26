@@ -1,0 +1,20 @@
+name: clearml-aws-autoscaler
+
+services:
+  autoscaler:
+    image: ghcr.io/astral-sh/uv:0.14.0-python3.13-trixie-slim
+    container_name: clearml-aws-autoscaler
+    command: uv run --locked --script autoscaler.py run
+    init: true
+    restart: unless-stopped
+    # Both files have an AWS key. The one in the second file counts here. The one in the first is for jobs.
+    env_file:
+      - jobs.env
+      - autoscaler.env
+    working_dir: /autoscaler
+    volumes:
+      - .:/autoscaler:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m

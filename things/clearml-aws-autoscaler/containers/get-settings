@@ -1,0 +1,11 @@
+#!/bin/bash
+# Gets the settings of the autoscaler and the keys of the jobs from the AWS Parameter Store.
+set -euo pipefail
+
+settings() {
+    install --mode 600 /dev/null "$2"
+    aws ssm get-parameters-by-path --path "$1" --with-decryption --query 'Parameters[].[Name, Value]' --output text \
+        | while IFS=$'\t' read -r name value; do echo "${name##*/}=$value"; done > "$2"
+}
+settings /clearml/jobs jobs.env
+settings /clearml/aws-autoscaler autoscaler.env

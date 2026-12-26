@@ -1,0 +1,4 @@
+#!/bin/bash
+# Succeeds if the ClearML server in jobs.env is on.
+server=$(sed -n 's/^CLEARML_API_HOST=//p' jobs.env)
+curl --fail --silent --show-error --output /dev/null --max-time 20 "$server/debug.ping"

@@ -1,0 +1,16 @@
+# Each queue gets machines of its own on AWS, one for each job, and never more than at_most at once. Another kind of
+# machine is another queue here. They must have an Intel or AMD chip, because the image of the jobs is made for these.
+
+# A machine without a job is deleted after this many minutes.
+idle_minutes: 5
+
+queues:
+  aws:
+    machine_type: m6a.xlarge
+    disk_gb: 50
+    at_most: 5
+
+  aws-gpu:
+    machine_type: g6.xlarge
+    disk_gb: 100
+    at_most: 2

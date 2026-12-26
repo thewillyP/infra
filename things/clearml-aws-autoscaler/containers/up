@@ -1,0 +1,22 @@
+#!/bin/bash
+# Starts the autoscaler and waits until it has looked into its queues once.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+bash get-settings
+if [ ! -s jobs.env ]; then echo "Jobs have no keys yet. Start clearml-server first."; exit 1; fi
+if ! bash server-answers; then echo "clearml-server does not answer. Start it first."; exit 1; fi
+
+docker compose up --detach --force-recreate --quiet-pull
+SECONDS=0
+until [[ $(docker compose logs autoscaler 2>&1) == *"Idle for"* ]]; do
+    if [ $SECONDS -gt 180 ]; then
+        docker compose logs --no-log-prefix --tail 30 autoscaler
+        docker compose down
+        echo "The autoscaler does not work. What it printed is above."
+        exit 1
+    fi
+    sleep 2
+done
+echo "It starts a machine for each job in these queues, and never more than this at once:"
+sed -n 's/^AT_MOST=//p' autoscaler.env
