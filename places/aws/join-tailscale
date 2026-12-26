@@ -1,0 +1,19 @@
+#!/bin/bash
+# Joins Tailscale as ADDRESS. Its login is kept with the data of the thing. If it needs a new one, this shows the link.
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./settings
+
+if [ -z "$(docker ps --quiet --filter name=tailscale)" ]; then
+    docker run --detach --rm --name tailscale --network host \
+        --volume "$PWD/containers/data/tailscale:/var/lib/tailscale" \
+        tailscale/tailscale:v1.98.10 \
+        tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale > /dev/null
+fi
+until docker exec tailscale tailscale version --daemon > /dev/null 2>&1; do sleep 1; done
+
+if ! docker exec tailscale tailscale up --reset --hostname="$ADDRESS" --accept-risk=lose-ssh --timeout=20s \
+    > tailscale.log 2>&1; then
+    if ! link=$(grep --only-matching --max-count=1 'https://[^ ]*' tailscale.log); then cat tailscale.log; exit 1; fi
+    echo "Open this link and log in to Tailscale. That is needed the first time only: $link"
+fi

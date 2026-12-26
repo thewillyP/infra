@@ -7,7 +7,7 @@ the laptop and for AWS, and a Slurm job for Torch. Jenkins opens on this compute
 
 | what | where |
 |---|---|
-| `python-devenv` | `laptop`, `torch` |
+| `python-devenv` | `laptop`, `torch`, `aws` |
 | `haskell-devenv` | `laptop`, `torch` |
 | `clearml-server` | `laptop`, `aws` |
 | `clearml-slurm-autoscaler` | `torch` |
@@ -55,8 +55,23 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 - `~/dev` on Torch appears as `/root/dev`. Everything else is kept in `/scratch/$USER/python-devenv.ext3`.
 - While Slurm looks for a machine, the button waits. You can close the page.
 
-`haskell-devenv` works the same way in both places, with port 2003 and its own home folder. It also has a desktop for
-programs that open a window. Put this into `~/.ssh/config` once:
+`python-devenv` on AWS:
+
+- It is a machine of its own with 4 CPUs, 16 GB and a disk of 50 GB. While it is on, it costs about $0.18 an hour. The
+  size is in `things/python-devenv/aws.tfvars`.
+- With `GPU` ticked, the machine also has one NVIDIA L4 with 24 GB, for about $0.82 an hour. It is the one in
+  `aws-gpu.tfvars`. The end of the output shows the GPU.
+- With and without the GPU, it is the same box with the same home folder. To switch, press stop, then start with the
+  other tick. Stop needs no tick.
+- The first time, a Tailscale link appears, as on Torch, and the same goes for the lock.
+- Log in with `ssh -p 2001 root@python-devenv-aws`. The button copies the public keys from `~/.ssh` into it. Nothing can
+  connect to it from the internet.
+- It shares nothing with the one on the laptop. Its home folder starts empty and has a `~/dev` of its own.
+- Stop saves the home folder to S3, compares the copy and deletes the machine. Start loads it again. Anything outside
+  the home folder is gone after stop.
+
+`haskell-devenv` works the same way on the laptop and on Torch, with port 2003 and its own home folder. It also has a
+desktop for programs that open a window. Put this into `~/.ssh/config` once:
 
 ```
 Host haskell-devenv
@@ -209,7 +224,7 @@ A thing has a file `settings`, which `deploy` reads at every press. Everything e
 | `settings` | `PLACES` it may run in. `IMAGE`, `COMMAND`, `PORTS` and `SSH_PORT` if it is one container. |
 | `containers` | for more than one container: how they start (`up`) and stop (`down`), with their data in `data` |
 | `accounts` | what it needs besides a computer, such as web addresses, passwords and rights, for OpenTofu |
-| `aws.tfvars` | the kind of machine and the disk it gets on AWS |
+| `aws.tfvars` | the kind of machine and the disk it gets on AWS, and `aws-gpu.tfvars` the same with `GPU` ticked |
 | `laptop.yaml` | what is different for `containers` in this place, such as less memory. Any place can have one. |
 | `job` | a Slurm job of its own for Torch |
 

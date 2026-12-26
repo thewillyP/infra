@@ -1,4 +1,4 @@
-PLACES=laptop torch
+PLACES=laptop torch aws
 IMAGE=ghcr.io/thewillyp/python-devenv:3.13
 COMMAND=devserver
 PORTS=2001 8888

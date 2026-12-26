@@ -42,10 +42,27 @@ resource "aws_iam_role_policy" "copy" {
 
 # What the thing itself may do. The folder of the thing makes a policy with the name of the thing.
 data "aws_iam_policy" "thing" {
-  name = var.what
+  count = var.own_rights ? 1 : 0
+  name  = var.what
 }
 
 resource "aws_iam_role_policy_attachment" "thing" {
+  count      = var.own_rights ? 1 : 0
   role       = aws_iam_role.machine.name
-  policy_arn = data.aws_iam_policy.thing.arn
+  policy_arn = data.aws_iam_policy.thing[0].arn
+}
+
+# The policy of AWS above lets a machine read the whole Parameter Store, so a thing without rights of its own gets this.
+resource "aws_iam_role_policy" "no_secrets" {
+  count = var.own_rights ? 0 : 1
+  name  = "no-secrets"
+  role  = aws_iam_role.machine.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Deny"
+      Action   = "ssm:GetParameter*"
+      Resource = "*"
+    }]
+  })
 }

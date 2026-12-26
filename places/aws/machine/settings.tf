@@ -13,6 +13,11 @@ variable "on" {
   description = "Whether the machine exists. Everything else here always does and costs nothing."
 }
 
+variable "own_rights" {
+  type        = bool
+  description = "Whether the thing has rights of its own on AWS. Its folder accounts makes a policy with its name."
+}
+
 variable "machine_type" {
   type        = string
   description = "From aws.tfvars in the folder of the thing."

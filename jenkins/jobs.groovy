@@ -4,7 +4,7 @@ pipelineJob('deploy') {
         choiceParam('WHAT', ['python-devenv', 'haskell-devenv', 'clearml-server', 'clearml-slurm-autoscaler'], 'the thing')
         choiceParam('WHERE', ['laptop', 'torch', 'aws'], 'the place')
         choiceParam('ACTION', ['start', 'stop'], '')
-        booleanParam('GPU', false, 'Torch only: ask for a GPU')
+        booleanParam('GPU', false, 'Torch and AWS only: ask for a GPU')
         stringParam('SLURM', '', 'Torch only: any sbatch options, for example --time=12:00:00 --mem=64G')
     }
     definition {

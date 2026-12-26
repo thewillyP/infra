@@ -4,10 +4,16 @@ data "aws_ec2_instance_type" "machine" {
 
 locals {
   chip = contains(data.aws_ec2_instance_type.machine.supported_architectures, "arm64") ? "arm64" : "x86_64"
+  gpu  = length(data.aws_ec2_instance_type.machine.gpus) > 0
+
+  # Both are Amazon Linux 2023. The one for GPUs is made for the AWS service ECS and has the NVIDIA driver.
+  image = local.gpu ? "ecs/optimized-ami/amazon-linux-2023/gpu/recommended/image_id" : (
+    "ami-amazon-linux-latest/al2023-ami-kernel-default-${local.chip}"
+  )
 }
 
 data "aws_ssm_parameter" "amazon_linux" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-${local.chip}"
+  name = "/aws/service/${local.image}"
 }
 
 data "aws_ec2_instance_type_offerings" "zones" {
@@ -78,12 +84,18 @@ resource "aws_instance" "machine" {
   # A machine that is on holds data that is not in S3 yet, so no change here may replace it.
   lifecycle {
     ignore_changes = all
+
+    postcondition {
+      condition     = self.instance_type == var.machine_type
+      error_message = "${var.what} is already on, on the machine ${self.instance_type}. Stop it first."
+    }
   }
 
   depends_on = [
     aws_iam_role_policy.copy,
     aws_iam_role_policy_attachment.takes_commands,
     aws_iam_role_policy_attachment.thing,
+    aws_iam_role_policy.no_secrets,
   ]
 }
 

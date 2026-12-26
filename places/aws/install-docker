@@ -16,3 +16,6 @@ curl -fsSL --create-dirs --output $plugin \
 echo "$sum $plugin" | sha256sum --check --quiet
 chmod 755 $plugin
 systemctl enable --now docker
+
+# The image with the GPU driver is made for the AWS service ECS. Its agent has nothing to do here.
+if systemctl is-enabled --quiet ecs 2> /dev/null; then systemctl disable --now ecs; fi

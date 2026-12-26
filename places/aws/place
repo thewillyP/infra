@@ -1,30 +1,57 @@
 #!/bin/bash
-# A machine on AWS for each thing. The file aws.tfvars of the thing says how big it is.
+# A machine on AWS for each thing. The file aws.tfvars of the thing says which one, and aws-gpu.tfvars the one with GPU
+# ticked. Nothing can connect to it from the internet. If the thing has an SSH server, the machine joins Tailscale as
+# ADDRESS.
 
-machine_is() { make $place/machine -var-file="$thing/aws.tfvars" -var "on=$1"; }
+ADDRESS=$WHAT-aws
+kind=$thing/aws.tfvars
+if [ "${GPU:-}" = true ]; then
+    CONTAINER_OPTIONS="--gpus all"
+    kind=$thing/aws-gpu.tfvars
+    if [ ! -f "$kind" ]; then echo "$WHAT has no machine with a GPU on AWS. Press again without GPU."; exit 1; fi
+fi
+
+machine_is() {
+    local own_rights=false
+    if [ -d "$thing/accounts" ]; then own_rights=true; fi
+    make "$place/machine" -var-file="$kind" -var "on=$1" -var "own_rights=$own_rights"
+}
 
 get_computer() { machine_is true; }
 
 run_there() {
-    local machine id status files=s3://$BUCKET/$WHAT/scripts
+    local files=s3://$BUCKET/$WHAT/scripts here=/opt/$WHAT
+    local load="aws s3 cp --recursive --only-show-errors $files $here"
     prepare "$place/machine"
     machine=$(in_folder "$place/machine" output -raw machine)
     if [ -z "$machine" ]; then echo "$WHAT has no machine on AWS."; return; fi
 
-    cp "$place/install-docker" "$packed/"
+    cp "$place/install-docker" "$place/check-gpu" "$place/join-tailscale" "$packed/"
     aws s3 cp --recursive --only-show-errors "$packed" "$files"
     echo "Waiting for the machine $machine."
     until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$machine" \
         --query 'InstanceInformationList[].PingStatus' --output text)" = Online ]; do sleep 5; done
 
+    if [ -z "${SSH_PORT:-}" ]; then
+        on_machine "$load" "bash $here/install-docker" "bash $here/$1"
+    elif [ "$1" = start ]; then
+        on_machine "$load" "bash $here/install-docker" "bash $here/start" "bash $here/check-gpu" \
+            "bash $here/join-tailscale"
+        on_machine "until docker exec tailscale tailscale status > /dev/null 2>&1; do sleep 2; done" \
+            "docker exec tailscale tailscale lock status"
+    else
+        on_machine "$load" "bash $here/install-docker" \
+            "docker ps --quiet --filter name=tailscale | xargs --no-run-if-empty docker stop" "bash $here/stop"
+    fi
+}
+
+# Runs these commands on the machine, one after the other.
+on_machine() {
+    local id status commands='"set -e"'
+    for command in "$@"; do commands+=",\"$command\""; done
     id=$(aws ssm send-command --instance-ids "$machine" --document-name AWS-RunShellScript \
-        --parameters "executionTimeout=[\"43200\"],commands=[
-            \"set -e\",
-            \"aws s3 cp --recursive --only-show-errors $files /opt/$WHAT\",
-            \"bash /opt/$WHAT/install-docker\",
-            \"bash /opt/$WHAT/$1\"]" \
-        --query Command.CommandId --output text)
-    echo "Running $1 on the machine. What it printed comes at the end."
+        --parameters "executionTimeout=[\"43200\"],commands=[$commands]" --query Command.CommandId --output text)
+    echo "Working on the machine. What it printed comes at the end."
     until status=$(aws ssm list-command-invocations --command-id "$id" \
         --query 'CommandInvocations[].Status' --output text) && [[ $status =~ Success|Failed|Cancelled|TimedOut ]]; do
         sleep 5

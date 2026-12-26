@@ -1,0 +1,12 @@
+#!/bin/bash
+# If the machine has a GPU, shows the name of the GPU that the container of WHAT sees.
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./settings
+
+if [[ "$CONTAINER_OPTIONS" != *--gpus* ]]; then exit; fi
+if ! gpu=$(docker exec "$WHAT" nvidia-smi --query-gpu=name,memory.total --format=csv,noheader); then
+    echo "$WHAT is running, but it does not see the GPU."
+    exit 1
+fi
+echo "GPU: $gpu"
