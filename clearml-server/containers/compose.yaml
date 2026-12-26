@@ -21,7 +21,8 @@ x-clearml: &clearml
     CLEARML__apiserver__auth__cookies__domain: '"${COOKIE_DOMAIN}"'
     CLEARML__secure__credentials__jobs__role: user
     CLEARML__secure__credentials__jobs__display_name: jobs
-    CLEARML__services__storage_credentials__aws__s3__use_credentials_chain: "true"
+    CLEARML__services__storage_credentials__aws__s3__key: '"${FILES_KEY}"'
+    CLEARML__services__storage_credentials__aws__s3__secret: '"${FILES_SECRET}"'
     CLEARML__services__storage_credentials__aws__s3__region: us-east-1
     CLEARML__services__async_urls_delete__fileserver__url_prefixes: '["${FILES_URL}"]'
 
@@ -82,7 +83,8 @@ services:
       apiserver:
         condition: service_healthy
 
-  # Runs what is in the queue services, such as sweeps: each task in its own container next to these.
+  # Runs what is in the queue services, such as sweeps: each task in its own container next to these. A task may give
+  # its container environment variables, but no folders of this computer and no other Docker options.
   agent-services:
     image: clearml/clearml-agent-services:1.6.0-3
     restart: unless-stopped
@@ -94,6 +96,7 @@ services:
       CLEARML_AGENT_NO_UPDATE: "1"
       CLEARML_AGENT_DEFAULT_BASE_DOCKER: ubuntu:22.04
       CLEARML_AGENT_EXTRA_DOCKER_ARGS: --network clearml_default
+      CLEARML_AGENT_DOCKER_ARGS_FILTERS: ^--env$$ ^-e$$
       CLEARML_AGENT_DOCKER_HOST_MOUNT: ${PWD}/agent:/root/.clearml
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

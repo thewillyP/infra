@@ -17,6 +17,8 @@ locals {
     API_URL       = "https://${local.api_name}"
     FILES_URL     = "https://${local.files_name}"
     COOKIE_DOMAIN = ".${local.domain}"
+    FILES_KEY     = aws_iam_access_key.jobs.id
+    FILES_SECRET  = aws_iam_access_key.jobs.secret
 
     CLEARML__secure__http__session_secret__apiserver      = local.secret["session"]
     CLEARML__secure__auth__token_secret                   = local.secret["token"]

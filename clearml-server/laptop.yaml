@@ -1,0 +1,11 @@
+services:
+  apiserver:
+    environment:
+      CLEARML_GUNICORN_WORKERS: "2"
+
+  elasticsearch:
+    environment:
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+
+  mongo:
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200 --wiredTigerCacheSizeGB 0.5

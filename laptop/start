@@ -1,6 +1,8 @@
 #!/bin/bash
-# Starts WHAT on this computer as a Docker container.
+# Starts WHAT on this computer as a Docker container. A thing with a folder of its own starts from its copy in S3.
 set -euo pipefail
+
+if [ -d "/usr/local/lib/things/$WHAT" ]; then exec start-from-copy; fi
 
 options=()
 for port in $PORTS; do options+=(--publish "127.0.0.1:$port:$port"); done

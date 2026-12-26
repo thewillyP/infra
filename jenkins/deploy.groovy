@@ -16,7 +16,7 @@ def things = [
         keys: '',
     ],
     'clearml-server': [
-        places: ['aws'],
+        places: ['laptop', 'aws'],
         image: '',
         command: '',
         ports: '',

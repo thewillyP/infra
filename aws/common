@@ -1,7 +1,7 @@
 #!/bin/bash
-# What start and stop share. aws/shared exists once for everything on AWS, aws/machine once for each thing. A thing is a
-# folder with aws.tfvars (how big its machine is), accounts (what it needs besides a machine) and containers (its up and
-# down, which run on the machine).
+# What start and stop share, for the things that keep their data in S3. aws/shared exists once for everything on AWS,
+# aws/machine once for each thing. A thing is a folder with containers (its up and down), accounts (what it needs
+# besides), aws.tfvars (how big its machine on AWS is) and laptop.yaml (what is different on the laptop).
 
 here=/usr/local/lib/aws
 thing=/usr/local/lib/things/$WHAT
@@ -17,6 +17,31 @@ in_folder() { TF_DATA_DIR=/tmp/tofu/$WHAT$1 tofu -chdir="$1" "${@:2}"; }
 prepare() { in_folder "$1" init -input=false -no-color; }
 
 apply() { in_folder "$1" apply -auto-approve -input=false -no-color -lock-timeout=5m "${@:2}"; }
+
+make_accounts() {
+    for folder in $here/shared "$thing/accounts"; do
+        prepare "$folder"
+        apply "$folder"
+    done
+}
+
+# The object "place" in S3 says where the thing is on. S3 lets only one place write it, so the thing cannot be on twice.
+take_place() {
+    local new now
+    aws s3api head-bucket --bucket "$TF_VAR_bucket" > /dev/null 2>&1 || aws s3 mb "s3://$TF_VAR_bucket"
+    new=$(mktemp)
+    echo "$1" > "$new"
+    if aws s3api put-object --bucket "$TF_VAR_bucket" --key "$WHAT/place" --body "$new" --if-none-match '*' \
+        > /dev/null 2>&1; then return; fi
+    now=$(aws s3 cp --only-show-errors "s3://$TF_VAR_bucket/$WHAT/place" -)
+    if [ "$now" != "$1" ]; then echo "$WHAT is already on, in the place $now. Stop it there first."; exit 1; fi
+}
+
+leave_place() {
+    local file=s3://$TF_VAR_bucket/$WHAT/place now
+    now=$(aws s3 cp --only-show-errors "$file" - 2> /dev/null) || return 0
+    if [ "$now" = "$1" ]; then aws s3 rm --only-show-errors "$file"; fi
+}
 
 machine_is() { apply $here/machine -var-file="$thing/aws.tfvars" -var "on=$1"; }
 

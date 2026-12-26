@@ -48,8 +48,8 @@ resource "aws_iam_user_policy" "jobs" {
   })
 }
 
-# What the server may do in AWS: read its own settings and delete the files of deleted jobs. The place it runs on uses
-# this policy by its name.
+# What the machine of the server may do on AWS besides saving its data: read the settings of the server. It uses this
+# policy by its name.
 resource "aws_iam_policy" "server" {
   name = "clearml-server"
   policy = jsonencode({
@@ -64,16 +64,6 @@ resource "aws_iam_policy" "server" {
         Effect      = "Deny"
         Action      = "ssm:GetParameter*"
         NotResource = ["${local.parameters}/clearml/server*", "${local.parameters}/clearml/jobs*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = "s3:ListBucket"
-        Resource = aws_s3_bucket.files.arn
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:DeleteObject"]
-        Resource = "${aws_s3_bucket.files.arn}/*"
       },
     ]
   })

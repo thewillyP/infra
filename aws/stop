@@ -5,13 +5,15 @@ source /usr/local/lib/aws/common
 
 prepare $here/machine
 machine=$(in_folder $here/machine output -raw machine)
-if [ -z "$machine" ]; then echo "$WHAT is not on AWS."; exit 1; fi
+if [ -z "$machine" ]; then leave_place aws; echo "$WHAT is not on AWS."; exit 1; fi
+take_place aws
 
 trap 'echo "Saving the data failed, so nothing was deleted. The machine is still on and costs money. Press stop again."' EXIT
 run_on_machine "$machine" stop
 trap - EXIT
 
 machine_is false
+leave_place aws
 for try in {1..24}; do
     disks=$(aws ec2 describe-volumes --filters "Name=tag:Name,Values=$WHAT" --query 'Volumes[].VolumeId' --output text)
     if [ -z "$disks" ]; then echo "AWS has no machine and no disk for $WHAT any more. Only S3 costs money now."; exit; fi

@@ -8,7 +8,9 @@ USER root
 ENV HOME=/root
 WORKDIR /root/helper
 
+RUN apt-get update && apt-get install --yes --no-install-recommends zstd && rm -r /var/lib/apt/lists/*
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
 COPY --from=aws /usr/local/aws-cli /usr/local/aws-cli
 RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws
@@ -17,7 +19,8 @@ ENV TF_PLUGIN_CACHE_DIR=/usr/local/lib/tofu-plugins
 COPY clearml-server/accounts/versions.tf clearml-server/accounts/.terraform.lock.hcl /tmp/plugins/
 RUN mkdir "$TF_PLUGIN_CACHE_DIR" && tofu -chdir=/tmp/plugins init -backend=false -input=false && rm -r /tmp/plugins
 
-COPY --chmod=755 laptop/connect laptop/start laptop/stop torch/ask-pin torch/start-torch-helper torch/send-keys /usr/local/bin/
+COPY --chmod=755 laptop/connect laptop/start laptop/stop laptop/start-from-copy laptop/stop-to-copy /usr/local/bin/
+COPY --chmod=755 torch/ask-pin torch/start-torch-helper torch/send-keys /usr/local/bin/
 COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
 COPY --chmod=755 clearml-slurm-autoscaler/ /usr/local/lib/torch-helper/clearml-slurm-autoscaler/
 COPY aws/ /usr/local/lib/aws/

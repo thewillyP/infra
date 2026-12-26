@@ -29,7 +29,12 @@ services:
       - ${HOME}/.ssh:/root/.ssh:ro
       - ${HOME}/.aws:/root/.aws:ro
       - torch_helper:/root/torch-helper
+      # Docker keeps this volume in this folder, and the helper sees it under the same path. So a path in it means the
+      # same to both, and Docker can hand folders of it to the containers the helper starts.
+      - things:/var/lib/docker/volumes/infra_things/_data
 
 volumes:
   jenkins_home:
   torch_helper:
+  things:
+    name: infra_things
