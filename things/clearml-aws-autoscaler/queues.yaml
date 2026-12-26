@@ -6,6 +6,11 @@ idle_minutes: 5
 
 queues:
   aws:
+    machine_type: m7a.xlarge
+    disk_gb: 50
+    at_most: 5
+
+  aws-2-cores:
     machine_type: m6a.xlarge
     disk_gb: 50
     at_most: 5

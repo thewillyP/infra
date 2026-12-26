@@ -23,9 +23,45 @@ if ! flock --nonblock 9; then echo "$WHAT is still being started or stopped."; e
 
 have_bucket() { aws s3api head-bucket --bucket "$BUCKET" > /dev/null 2>&1 || aws s3 mb "s3://$BUCKET"; }
 
-in_folder() { TF_DATA_DIR=/tmp/tofu/$WHAT$1 tofu -chdir="$1" "${@:2}"; }
+# OpenTofu encrypts its notes in S3 with a passphrase from the Parameter Store. The first press makes it. Without it
+# nobody can read the notes, so if it is missing while some are already encrypted, this stops and makes no new one.
+encrypt() {
+    local name=/infra/tofu-passphrase error notes note content passphrase
+    if ! error=$(aws ssm get-parameter --name $name 2>&1 > /dev/null); then
+        if [[ $error != *"(ParameterNotFound)"* ]]; then echo "$error"; exit 1; fi
+        notes=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix tofu/ --query 'Contents[].Key || `[]`' \
+            --output text)
+        for note in $notes; do
+            content=$(aws s3 cp --only-show-errors "s3://$BUCKET/$note" -)
+            if [[ $content == *'"encrypted_data"'* ]]; then
+                echo "$name is gone from the Parameter Store, and $note in S3 needs it. Put the old one back."
+                exit 1
+            fi
+        done
+        openssl rand -hex 32 | tr -d '\n' \
+            | aws ssm put-parameter --name $name --type SecureString --value file:///dev/stdin > /dev/null
+        echo "Made the passphrase $name. Keep a copy of it outside AWS."
+    fi
+    passphrase=$(aws ssm get-parameter --name $name --with-decryption --query Parameter.Value --output text)
+    if [[ ! $passphrase =~ ^[0-9a-f]{64}$ ]]; then echo "$name was changed. Put the old one back."; exit 1; fi
 
-prepare() { in_folder "$1" init -input=false -no-color; }
+    encryption='
+        key_provider "pbkdf2" "passphrase" { passphrase = "'$passphrase'" }
+        method "aes_gcm" "encrypted" { keys = key_provider.pbkdf2.passphrase }
+        method "unencrypted" "plain" {}
+        state {
+            method = method.aes_gcm.encrypted
+            fallback { method = method.unencrypted.plain }
+        }
+        plan { method = method.aes_gcm.encrypted }'
+}
+
+in_folder() { TF_ENCRYPTION=$encryption TF_DATA_DIR=/tmp/tofu/$WHAT$1 tofu -chdir="$1" "${@:2}"; }
+
+prepare() {
+    if [ -z "${encryption:-}" ]; then encrypt; fi
+    in_folder "$1" init -input=false -no-color
+}
 
 make() {
     prepare "$1"

@@ -104,8 +104,9 @@ time: start refuses if it is still on in the other one.
 
 To move it, press stop in one place and start in the other.
 
-Before the first start, create two parameters in the AWS Parameter Store, in the region `us-east-1`:
+Before the first start, create three parameters in the AWS Parameter Store, in the region `us-east-1`:
 
+- `/infra/domain`, a `String`: a domain in the Cloudflare account, for example `example.com`.
 - `/infra/cloudflare-token`, a `SecureString`: a Cloudflare token for the domain with the permissions `Cloudflare
   Tunnel` edit, `Access: Apps and Policies` edit, `DNS` edit and `Zone` read.
 - `/infra/email`, a `String`: the email of the Cloudflare account that may open the website. It also gets the emails
@@ -113,13 +114,13 @@ Before the first start, create two parameters in the AWS Parameter Store, in the
 
 Then:
 
-- The website is `https://clearml.thewillyp.com`. Cloudflare first asks for the login of the Cloudflare account, once a
-  month. After that, log in to ClearML as `admin` with the password in `/clearml/web-password` in the Parameter Store.
-  The first start creates it.
-- Jobs connect to `https://clearml-api.thewillyp.com`. Everything a job needs is in the Parameter Store under
+- The website is at `clearml.` in front of the domain. Cloudflare first asks for the login of the Cloudflare account,
+  once a month. After that, log in to ClearML as `admin` with the password in `/clearml/web-password` in the Parameter
+  Store. The first start creates it.
+- Jobs connect to `clearml-api.` in front of the domain. Everything a job needs is in the Parameter Store under
   `/clearml/jobs/`, each value named like its environment variable.
-- ClearML's file server is `https://clearml-files.thewillyp.com`. It takes the same login as the website, or the key of
-  a job. Deleting a job on the website deletes its files, there and in S3.
+- ClearML's file server is at `clearml-files.` in front of the domain. It takes the same login as the website, or the
+  key of a job. Deleting a job on the website deletes its files, there and in S3.
 - Tasks in the queue `services`, such as sweeps, run next to the server. Stop ends them.
 - Stop shuts ClearML down, saves its data to the S3 bucket `thewillyp-infra` and compares the copy with the original.
   Only then it deletes the data where it ran. If saving goes wrong, it deletes nothing and the output says so.
@@ -171,6 +172,16 @@ To send jobs from a computer, run `clearml-init` there and paste what the websit
   `AWS_SECRET_ACCESS_KEY` under `/clearml/jobs/`.
 - `default_output_uri` under `development`: `s3://thewillyp-clearml`.
 
+### Another domain
+
+1. Add the new domain to the same Cloudflare account. The token needs `DNS` edit and `Zone` read for both domains.
+2. When no jobs run, change `/infra/domain` and press start. This moves the addresses at Cloudflare and the ones under
+   `/clearml/`.
+3. Press start for the autoscalers, so that new jobs get the new addresses.
+4. Change the addresses in `~/clearml.conf` on every computer that sends jobs.
+
+Links to files on the file server keep the old address and stop working. Files in S3 are not affected.
+
 ## ClearML jobs on Torch
 
 `clearml-slurm-autoscaler` on `torch` runs the tasks of the ClearML queue `torch` as Slurm jobs, one job per task. It is
@@ -195,14 +206,14 @@ jobs. The key in `~/.aws` never leaves the laptop. Jenkins never sees either of 
 
 ## ClearML jobs on AWS
 
-`clearml-aws-autoscaler` runs the tasks of the ClearML queues `aws` and `aws-gpu`. It starts a machine on AWS for each
+`clearml-aws-autoscaler` runs the tasks of the ClearML queues in the table below. It starts a machine on AWS for each
 waiting job, and deletes machines that have had no job for 5 minutes. It is ClearML's own autoscaler with a few lines
 around it.
 
 - `clearml-server` must be on. Start the autoscaler in the same place as `clearml-server`. It can be on in only one
   place at a time. On the laptop it uses the memory of one small program. On AWS it gets a small machine of its own for
   about $0.02 an hour.
-- Send a job to the queue `aws` or `aws-gpu`. It takes some minutes to start, because the new machine first installs
+- Send a job to one of the queues below. It takes some minutes to start, because the new machine first installs
   ClearML's agent and downloads the image of the job. While a machine has nothing to do, the next job starts at once.
 - The queues are in `things/clearml-aws-autoscaler/queues.yaml`: the kind of machine, its disk, how many there may be at
   once, and the 5 minutes. After a change, run `docker compose up --build --detach` and press start again. This does not
@@ -210,7 +221,8 @@ around it.
 
 | queue | machine | most at once | cost of each, an hour |
 |---|---|---|---|
-| `aws` | 4 CPUs, 16 GB, disk of 50 GB | 5 | $0.18 |
+| `aws` | 4 real CPU cores, 16 GB, disk of 50 GB | 5 | $0.24 |
+| `aws-2-cores` | 2 real CPU cores, 16 GB, disk of 50 GB | 5 | $0.18 |
 | `aws-gpu` | 4 CPUs, 16 GB, one NVIDIA L4 with 24 GB, disk of 100 GB | 2 | $0.82 |
 
 - **Stop deletes all these machines, also those with a job on them.** ClearML then shows these jobs as aborted. Jobs
@@ -294,6 +306,10 @@ own in `places/torch/on-torch`, which run on Torch.
   may run there.
 - **A setting:** change it in the file `settings` of the thing, save and press.
 - `shared/account` is what exists only once on AWS, such as the cost limit and how long old copies stay.
+- OpenTofu keeps notes about everything it made on AWS and Cloudflare, with passwords in them, under `tofu/` in the S3
+  bucket `thewillyp-infra`. They are encrypted with the passphrase `/infra/tofu-passphrase` in the Parameter Store,
+  which the first press makes. Keep a copy of it outside AWS: without it, nobody can read the notes, and the buttons for
+  ClearML and AWS no longer work. If the output says `decryption failed`, it is not the right one.
 - What goes to Torch is copied there each time Jenkins connects to it, so a change needs no VPN.
 - `helper` is the container that does the work on the laptop. `jenkins/casc.yaml` has the list of helpers.
 
