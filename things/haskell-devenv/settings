@@ -1,4 +1,4 @@
-PLACES=laptop torch
+PLACES=laptop torch aws
 IMAGE=ghcr.io/thewillyp/haskell-devenv:9.12
 COMMAND=devserver
 PORTS=2003

@@ -8,7 +8,7 @@ the laptop and for AWS, and a Slurm job for Torch. Jenkins opens on this compute
 | what | where |
 |---|---|
 | `python-devenv` | `laptop`, `torch`, `aws` |
-| `haskell-devenv` | `laptop`, `torch` |
+| `haskell-devenv` | `laptop`, `torch`, `aws` |
 | `clearml-server` | `laptop`, `aws` |
 | `clearml-slurm-autoscaler` | `torch` |
 
@@ -70,8 +70,8 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 - Stop saves the home folder to S3, compares the copy and deletes the machine. Start loads it again. Anything outside
   the home folder is gone after stop.
 
-`haskell-devenv` works the same way on the laptop and on Torch, with port 2003 and its own home folder. It also has a
-desktop for programs that open a window. Put this into `~/.ssh/config` once:
+`haskell-devenv` works the same way in all three places, with port 2003 and its own home folder. On AWS it has no
+machine with a GPU. It also has a desktop for programs that open a window. Put this into `~/.ssh/config` once:
 
 ```
 Host haskell-devenv
@@ -84,11 +84,16 @@ Host haskell-devenv-remote
     Port 2003
     User root
     LocalForward 5902 /tmp/desktop
+
+Host haskell-devenv-aws
+    Port 2003
+    User root
+    LocalForward 5903 /tmp/desktop
 ```
 
 While `ssh haskell-devenv` is open, `open vnc://localhost:5901` shows the desktop in Screen Sharing. The password is
 `haskell`, which is no secret because only SSH leads there. For the one on Torch it is `ssh haskell-devenv-remote` and
-port 5902.
+port 5902, for the one on AWS `ssh haskell-devenv-aws` and port 5903.
 
 ## ClearML
 
