@@ -94,8 +94,8 @@ Then:
   The first start creates it.
 - Jobs connect to `https://clearml-api.thewillyp.com`. Everything a job needs is in the Parameter Store under
   `/clearml/jobs/`, each value named like its environment variable.
-- What jobs upload goes straight to the S3 bucket `thewillyp-clearml`. Deleting a job on the website deletes
-  its files.
+- There is no ClearML file server, see below. What jobs upload goes straight to the S3 bucket `thewillyp-clearml`.
+  Deleting a job on the website deletes its files.
 - Tasks in the queue `services`, such as sweeps, run on the machine itself. Stop ends them.
 - Stop shuts ClearML down, saves its data to the S3 bucket `thewillyp-infra` and compares the copy with the original.
   Only then it deletes the machine and its disk, and it says so once AWS has neither any more. If saving goes wrong,
@@ -108,6 +108,21 @@ Then:
 
 Nothing can connect to the machine from outside. It opens a tunnel to Cloudflare, and the buttons reach it through
 AWS.
+
+### S3 instead of the ClearML file server
+
+ClearML normally comes with a file server, which keeps the files jobs upload, such as models and images, on the disk of
+the server. This setup leaves it out and keeps them in S3. This is our own choice: ClearML's docs show only a web
+address for `files_server`, never a bucket.
+
+- The setting `files_server`, normally the web address of the file server, is the address of the bucket here:
+  `s3://thewillyp-clearml`. As an environment variable it is `CLEARML_FILES_HOST`.
+- Everything else, such as the list of jobs, their settings, console output and graphs, is still on the server.
+- Whatever uploads needs the AWS key under `/clearml/jobs/` and the Python package `clearml[s3]`. Plain `clearml` fails
+  with `AWS S3 storage driver (boto3) not found`.
+- `clearml-init` does not know about this and writes a wrong address. After it, correct two places in `~/clearml.conf`
+  by hand: `files_server` near the top, and `key`, `secret` and `region` (`us-east-1`) under `aws`, `s3`. The values are
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` under `/clearml/jobs/`.
 
 ## ClearML jobs on Torch
 
