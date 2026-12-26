@@ -93,14 +93,16 @@ Then:
   The first start creates it.
 - Jobs connect to `https://clearml-api.thewillyp.com`. Everything a job needs is in the Parameter Store under
   `/clearml/jobs/`, each value named like its environment variable.
-- What jobs upload goes straight to the S3 bucket `thewillyp-clearml`. Deleting a job on the website
-  deletes its files.
+- What jobs upload goes straight to the S3 bucket `thewillyp-clearml`. Deleting a job on the website deletes
+  its files.
 - Tasks in the queue `services`, such as sweeps, run on the machine itself. Stop ends them.
 - Stop shuts ClearML down, saves its data to the S3 bucket `thewillyp-infra` and compares the copy with the original.
-  Only then it deletes the machine and its disk. If anything goes wrong before that, the machine stays on and the
-  output says so.
-- Start loads this copy on a new machine. If the machine itself breaks while it is on, everything since the last stop
-  is lost, except the files in S3.
+  Only then it deletes the machine and its disk, and it says so once AWS has neither any more. If saving goes wrong,
+  the machine stays on and the output says so.
+- Start loads this copy on a new machine. A crash or a restart of the machine loses nothing. If its disk itself is
+  lost, everything since the last stop is gone, except the files in S3.
+- The disk is what AWS calls EBS, a part of EC2. It costs $0.08 per GB a month while it exists and is in the $0.22. To
+  see that none is left, open `EC2`, `Volumes` on the AWS website.
 - An email comes when a month costs more than $10, and again at $20. Nothing is turned off by it.
 
 Nothing can connect to the machine from outside. It opens a tunnel to Cloudflare, and the buttons reach it through
@@ -132,10 +134,13 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
   every press, so save it and press.
 - `jenkins/jobs.groovy` has the buttons. A new thing needs its name there as well.
 - `laptop`, `torch` and `aws` have one place each. `start` and `stop` in there do the work.
-- `aws/clearml-server` describes everything on AWS and Cloudflare for OpenTofu. The kind of machine, the disk, the
-  addresses and the cost limit are at the top of `settings.tf`. A change to the machine counts from the next start
+- `clearml-server` is ClearML itself and knows nothing about the machine it runs on. `containers` has its containers and
+  how they start (`up`) and stop (`down`). `accounts` has what it needs besides: the web addresses, the passwords and
+  the bucket for files, described for OpenTofu. The addresses and the place for files are at the top of `settings.tf`.
+- `clearml-server/aws.tfvars` is the kind of machine and the disk it gets on AWS. A change counts from the next start
   after a stop.
-- `aws/clearml-server/on-machine` runs on the machine itself. `compose.yaml` in there is ClearML.
+- `aws` knows nothing about ClearML. `machine` describes a machine for any thing, `shared` what exists only once, such
+  as the cost limit, and `on-machine` runs on the machine: it loads the data, calls `up` or `down`, and saves the data.
 - `torch/on-torch` is copied to Torch each time Jenkins connects to it, so a change there needs no VPN.
 - `jenkins/casc.yaml` has the list of helpers.
 

@@ -11,7 +11,7 @@ locals {
 
   server = {
     TUNNEL_TOKEN   = data.cloudflare_zero_trust_tunnel_cloudflared_token.server.token
-    DISPLAYED_URLS = jsonencode({ apiServer = "https://${local.api_name}", filesServer = "s3://${local.files_bucket}" })
+    DISPLAYED_URLS = jsonencode({ apiServer = "https://${local.api_name}", filesServer = local.files })
 
     CLEARML__secure__http__session_secret__apiserver     = local.secret["session"]
     CLEARML__secure__auth__token_secret                  = local.secret["token"]
@@ -20,13 +20,17 @@ locals {
     CLEARML__secure__credentials__jobs__user_key         = local.secret["jobs key"]
     CLEARML__secure__credentials__jobs__user_secret      = local.secret["jobs secret"]
 
-    CLEARML__apiserver__auth__fixed_users__users = "[{username: admin, password: ${local.secret["web password"]}, name: admin}]"
+    CLEARML__apiserver__auth__fixed_users__users = jsonencode([{
+      username = "admin"
+      password = base64encode(random_password.secret["web password"].bcrypt_hash)
+      name     = "admin"
+    }])
   }
 
   jobs = {
     CLEARML_API_HOST       = "https://${local.api_name}"
     CLEARML_WEB_HOST       = "https://${local.web_name}"
-    CLEARML_FILES_HOST     = "s3://${local.files_bucket}"
+    CLEARML_FILES_HOST     = local.files
     CLEARML_API_ACCESS_KEY = local.secret["jobs key"]
     CLEARML_API_SECRET_KEY = local.secret["jobs secret"]
     AWS_ACCESS_KEY_ID      = aws_iam_access_key.jobs.id
@@ -55,12 +59,4 @@ resource "aws_ssm_parameter" "web_password" {
   name  = "/clearml/web-password"
   type  = "SecureString"
   value = local.secret["web password"]
-}
-
-output "ready" {
-  value = !var.on ? null : join("\n", [
-    "ClearML is at https://${local.web_name}",
-    "User: admin. The password is in the AWS Parameter Store under /clearml/web-password",
-    "",
-  ])
 }

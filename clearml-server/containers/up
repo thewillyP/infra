@@ -1,0 +1,19 @@
+#!/bin/bash
+# Starts ClearML with Docker. Everything it has to keep is in the folder data.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+settings() {
+    install --mode 600 /dev/null "$2"
+    aws ssm get-parameters-by-path --path "$1" --with-decryption --query 'Parameters[].[Name, Value]' --output text \
+        | while IFS=$'\t' read -r name value; do echo "${name##*/}=$value"; done > "$2"
+}
+settings /clearml/server .env
+settings /clearml/jobs jobs.env
+
+sysctl --quiet --write vm.max_map_count=262144
+[ -d data/elastic ] || install --directory --owner 1000 data/elastic
+
+docker compose up --detach --quiet-pull --wait --wait-timeout 900
+echo "ClearML is at $(sed -n 's/^CLEARML_WEB_HOST=//p' jobs.env)"
+echo "User: admin. The password is in the AWS Parameter Store under /clearml/web-password"

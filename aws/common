@@ -1,23 +1,31 @@
 #!/bin/bash
-# What start and stop share. The folder WHAT describes the thing for OpenTofu, and on-machine in it holds the scripts
-# that run on the machine itself.
+# What start and stop share. aws/shared exists once for everything on AWS, aws/machine once for each thing. A thing is a
+# folder with aws.tfvars (how big its machine is), accounts (what it needs besides a machine) and containers (its up and
+# down, which run on the machine).
 
-folder=/usr/local/lib/aws/$WHAT
+here=/usr/local/lib/aws
+thing=/usr/local/lib/things/$WHAT
 export AWS_REGION=us-east-1
 export TF_VAR_bucket=thewillyp-infra
+export TF_VAR_what=$WHAT
 
 exec 9> "/tmp/aws-$WHAT.lock"
 if ! flock --nonblock 9; then echo "$WHAT is still being started or stopped."; exit 1; fi
 
-tofu() { command tofu -chdir="$folder" "$@"; }
+in_folder() { TF_DATA_DIR=/tmp/tofu/$WHAT$1 tofu -chdir="$1" "${@:2}"; }
 
-apply() { tofu apply -auto-approve -input=false -no-color -var "on=$1"; }
+prepare() { in_folder "$1" init -input=false -no-color; }
+
+apply() { in_folder "$1" apply -auto-approve -input=false -no-color -lock-timeout=5m "${@:2}"; }
+
+machine_is() { apply $here/machine -var-file="$thing/aws.tfvars" -var "on=$1"; }
 
 run_on_machine() {
     local machine=$1 script=$2 id status
-    local files=s3://$TF_VAR_bucket/$WHAT/on-machine
+    local files=s3://$TF_VAR_bucket/$WHAT/scripts
 
-    aws s3 cp --recursive --only-show-errors "$folder/on-machine" "$files"
+    aws s3 cp --recursive --only-show-errors $here/on-machine "$files"
+    aws s3 cp --recursive --only-show-errors "$thing/containers" "$files/containers"
     echo "Waiting for the machine $machine."
     until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$machine" \
         --query 'InstanceInformationList[].PingStatus' --output text)" = Online ]; do sleep 5; done
@@ -25,7 +33,7 @@ run_on_machine() {
     id=$(aws ssm send-command --instance-ids "$machine" --document-name AWS-RunShellScript \
         --parameters "executionTimeout=[\"43200\"],commands=[
             \"aws s3 cp --recursive --only-show-errors $files /opt/$WHAT\",
-            \"BUCKET=$TF_VAR_bucket AWS_REGION=$AWS_REGION bash /opt/$WHAT/$script\"]" \
+            \"WHAT=$WHAT BUCKET=$TF_VAR_bucket AWS_REGION=$AWS_REGION bash /opt/$WHAT/$script\"]" \
         --query Command.CommandId --output text)
     echo "Running $script on the machine. What it printed comes at the end."
     until status=$(aws ssm list-command-invocations --command-id "$id" \

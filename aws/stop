@@ -3,13 +3,19 @@
 set -euo pipefail
 source /usr/local/lib/aws/common
 
-tofu init -input=false -no-color
-machine=$(tofu output -raw machine)
+prepare $here/machine
+machine=$(in_folder $here/machine output -raw machine)
 if [ -z "$machine" ]; then echo "$WHAT is not on AWS."; exit 1; fi
 
 trap 'echo "Saving the data failed, so nothing was deleted. The machine is still on and costs money. Press stop again."' EXIT
 run_on_machine "$machine" stop
 trap - EXIT
 
-apply false
-echo "The machine and its disk are deleted. Only S3 costs money now."
+machine_is false
+for try in {1..24}; do
+    disks=$(aws ec2 describe-volumes --filters "Name=tag:Name,Values=$WHAT" --query 'Volumes[].VolumeId' --output text)
+    if [ -z "$disks" ]; then echo "AWS has no machine and no disk for $WHAT any more. Only S3 costs money now."; exit; fi
+    sleep 5
+done
+echo "The machine is deleted, but its disk $disks is still there and costs money. Delete it on the AWS website: EC2, Volumes."
+exit 1

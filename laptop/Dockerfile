@@ -13,11 +13,13 @@ COPY --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
 COPY --from=aws /usr/local/aws-cli /usr/local/aws-cli
 RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws
 
-COPY aws/clearml-server/versions.tf aws/clearml-server/.terraform.lock.hcl /usr/local/lib/aws/clearml-server/
-RUN tofu -chdir=/usr/local/lib/aws/clearml-server init -backend=false -input=false
+ENV TF_PLUGIN_CACHE_DIR=/usr/local/lib/tofu-plugins
+COPY clearml-server/accounts/versions.tf clearml-server/accounts/.terraform.lock.hcl /tmp/plugins/
+RUN mkdir "$TF_PLUGIN_CACHE_DIR" && tofu -chdir=/tmp/plugins init -backend=false -input=false && rm -r /tmp/plugins
 
 COPY --chmod=755 laptop/connect laptop/start laptop/stop torch/ask-pin torch/start-torch-helper /usr/local/bin/
 COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
 COPY aws/ /usr/local/lib/aws/
+COPY clearml-server/ /usr/local/lib/things/clearml-server/
 
 ENTRYPOINT ["connect"]

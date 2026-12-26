@@ -16,6 +16,7 @@ x-clearml: &clearml
     CLEARML_SERVER_DEPLOYMENT_TYPE: linux
     CLEARML_USE_GUNICORN: "1"
     CLEARML__apiserver__auth__fixed_users__enabled: "true"
+    CLEARML__apiserver__auth__fixed_users__pass_hashed: "true"
     CLEARML__apiserver__auth__cookies__secure: "true"
     CLEARML__secure__credentials__fileserver__user_key: '""'
     CLEARML__secure__credentials__jobs__role: user
@@ -80,7 +81,7 @@ services:
       CLEARML_AGENT_NO_UPDATE: "1"
       CLEARML_AGENT_DEFAULT_BASE_DOCKER: ubuntu:22.04
       CLEARML_AGENT_EXTRA_DOCKER_ARGS: --network clearml_default
-      CLEARML_AGENT_DOCKER_HOST_MOUNT: /opt/clearml-server/agent:/root/.clearml
+      CLEARML_AGENT_DOCKER_HOST_MOUNT: ${PWD}/agent:/root/.clearml
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./agent:/root/.clearml

@@ -1,0 +1,38 @@
+#!/bin/bash
+# Starts WHAT on this machine. If its data is not here yet, it comes from the copy in S3.
+set -euo pipefail
+cd "$(dirname "$0")"
+exec 9> lock; flock 9
+copy=$WHAT/data.tar.zst
+
+if ! docker compose version > /dev/null 2>&1; then
+    dnf install --assumeyes --quiet docker tar zstd
+    chip=$(uname --machine)
+    case $chip in
+        aarch64) sum=d26373b19e89160546d15407516cc59f453030d9bc5b43ba7faf16f7b4980137 ;;
+        x86_64) sum=dba9d98e1ba5bfe11d88c99b9bd32fc4a0624a30fafe68eea34d61a3e42fd372 ;;
+    esac
+    plugin=/usr/local/lib/docker/cli-plugins/docker-compose
+    curl -fsSL --create-dirs --output $plugin \
+        "https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-linux-$chip"
+    echo "$sum $plugin" | sha256sum --check --quiet
+    chmod 755 $plugin
+    systemctl enable --now docker
+fi
+
+if [ ! -d containers/data ]; then
+    rm -rf new && mkdir new
+    copies=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$copy" --no-paginate --query KeyCount)
+    if [ "$copies" = 0 ]; then
+        echo "There is no copy in S3 yet, so $WHAT starts empty."
+        mkdir new/data
+    else
+        aws s3 cp --only-show-errors "s3://$BUCKET/$copy" - | zstd --decompress \
+            | tar --extract --numeric-owner --directory new
+        echo "Loaded $(du --summarize --human-readable new/data | cut -f1) from S3."
+    fi
+    mv new/data containers/data
+fi
+
+bash containers/up
+echo "The disk is $(df --output=pcent . | tail -1 | tr -d ' ') full."

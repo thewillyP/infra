@@ -1,0 +1,10 @@
+#!/bin/bash
+# Ends the sweeps that run here and shuts ClearML down, so that the folder data can be copied.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if [ ! -e jobs.env ]; then echo "ClearML was never started here."; exit; fi
+
+docker compose stop agent-services
+docker ps --quiet --filter label=clearml-worker-id | xargs --no-run-if-empty docker stop
+docker compose down

@@ -1,6 +1,7 @@
 *
 !jenkins
 !aws
+!clearml-server
 !laptop
 !torch
 **/.terraform

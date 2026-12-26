@@ -1,17 +1,9 @@
-variable "on" {
-  type        = bool
-  description = "Whether the machine exists. Everything else always does, and of that only what is in S3 costs money."
-}
-
 locals {
-  machine_type    = "r7g.xlarge"
-  disk_gb         = 50
-  dollars_a_month = 20
-
   domain       = "thewillyp.com"
   web_name     = "clearml.${local.domain}"
   api_name     = "clearml-api.${local.domain}"
   files_bucket = "thewillyp-clearml"
+  files        = "s3://${local.files_bucket}"
 }
 
 provider "aws" {

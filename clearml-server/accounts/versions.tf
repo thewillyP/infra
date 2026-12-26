@@ -3,7 +3,7 @@ terraform {
 
   backend "s3" {
     bucket       = var.bucket
-    key          = "clearml-server.tfstate"
+    key          = "tofu/clearml-server.tfstate"
     region       = "us-east-1"
     use_lockfile = true
   }
@@ -26,5 +26,5 @@ terraform {
 
 variable "bucket" {
   type        = string
-  description = "Holds OpenTofu's notes and the copy of the server's data. The scripts in aws set it."
+  description = "Holds OpenTofu's notes. The scripts in aws set it."
 }
