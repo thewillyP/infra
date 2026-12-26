@@ -2,6 +2,7 @@
 !jenkins
 !aws
 !clearml-server
+!clearml-slurm-autoscaler
 !laptop
 !torch
 **/.terraform

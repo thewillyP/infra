@@ -17,8 +17,9 @@ ENV TF_PLUGIN_CACHE_DIR=/usr/local/lib/tofu-plugins
 COPY clearml-server/accounts/versions.tf clearml-server/accounts/.terraform.lock.hcl /tmp/plugins/
 RUN mkdir "$TF_PLUGIN_CACHE_DIR" && tofu -chdir=/tmp/plugins init -backend=false -input=false && rm -r /tmp/plugins
 
-COPY --chmod=755 laptop/connect laptop/start laptop/stop torch/ask-pin torch/start-torch-helper /usr/local/bin/
+COPY --chmod=755 laptop/connect laptop/start laptop/stop torch/ask-pin torch/start-torch-helper torch/send-keys /usr/local/bin/
 COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
+COPY --chmod=755 clearml-slurm-autoscaler/ /usr/local/lib/torch-helper/clearml-slurm-autoscaler/
 COPY aws/ /usr/local/lib/aws/
 COPY clearml-server/ /usr/local/lib/things/clearml-server/
 

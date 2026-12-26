@@ -1,0 +1,11 @@
+#!/bin/bash
+# Prints the SSH settings with which a container reaches the machine it runs on as torch-base.
+cat <<END
+Host torch-base
+    HostName $(hostname)
+    User $USER
+    BatchMode yes
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR
+END

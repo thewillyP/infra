@@ -1,0 +1,37 @@
+#!/bin/bash
+#SBATCH --account=torch_pr_466_general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --time=7-00:00:00
+# Submits the tasks of the ClearML queues in the folder queues as Slurm jobs. From the container, ssh torch-base reaches
+# this machine, where Slurm works.
+set -euo pipefail
+
+mkdir -p "/scratch/$USER/logs"
+../ssh-to-here > ssh_config
+while IFS= read -r setting; do export "SINGULARITYENV_$setting"; done < keys
+
+echo "Starting the autoscaler. After an update of its image, Torch downloads it first."
+singularity exec --fakeroot --writable-tmpfs --containall --cleanenv --no-home \
+    --bind "$HOME/.ssh":/root/.ssh \
+    --bind "$PWD/ssh_config":/etc/ssh/ssh_config.d/torch-base.conf \
+    --bind "$PWD/queues":/root/queues \
+    docker://ghcr.io/thewillyp/clearml-slurm-autoscaler:latest \
+    clearml-slurm-autoscaler \
+        --scripts /root/queues \
+        --max-jobs 1950 \
+        --every 30 \
+        --through 'ssh torch-base' \
+        --pass &
+autoscaler=$!
+# When the job is stopped, let the autoscaler finish what it is submitting.
+trap 'wait $autoscaler' TERM
+until grep --quiet '^Queues: ' log; do
+    if ! kill -0 $autoscaler 2> /dev/null; then echo "The autoscaler ended. Is clearml-server on?"; exit 1; fi
+    sleep 1
+done
+
+echo "Running on $(hostname)." > ready
+wait $autoscaler

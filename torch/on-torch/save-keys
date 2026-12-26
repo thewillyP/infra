@@ -1,0 +1,8 @@
+#!/bin/bash
+# Keeps what comes in as the file keys of the thing named. Only this account can open it.
+set -euo pipefail
+umask 077
+mkdir -p ~/.torch-helper/"$1"
+cd ~/.torch-helper/"$1"
+cat > keys.new
+mv keys.new keys

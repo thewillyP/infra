@@ -1,0 +1,10 @@
+#!/bin/bash
+# Reads everything under KEYS in the AWS Parameter Store and saves it on Torch for WHAT, without showing it.
+set -euo pipefail
+
+keys=$(aws ssm get-parameters-by-path --region us-east-1 --path "$KEYS" --with-decryption \
+    --query 'Parameters[].[Name, Value]' --output text \
+    | while IFS=$'\t' read -r name value; do echo "${name##*/}=$value"; done)
+if [ -z "$keys" ]; then echo "Nothing is under $KEYS in the AWS Parameter Store."; exit 1; fi
+ssh -F /root/torch-helper/config torch-helper ssh torch-base .torch-helper/save-keys "$WHAT" <<< "$keys"
+echo "Sent the keys under $KEYS to Torch."

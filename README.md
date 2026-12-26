@@ -10,6 +10,7 @@ the laptop and for AWS, and a Slurm job for Torch. Jenkins opens on this compute
 | `python-devenv` | `laptop`, `torch` |
 | `haskell-devenv` | `laptop`, `torch` |
 | `clearml-server` | `aws` |
+| `clearml-slurm-autoscaler` | `torch` |
 
 ## Start it
 
@@ -108,6 +109,26 @@ Then:
 Nothing can connect to the machine from outside. It opens a tunnel to Cloudflare, and the buttons reach it through
 AWS.
 
+## ClearML jobs on Torch
+
+`clearml-slurm-autoscaler` on `torch` runs the tasks of the ClearML queue `torch` as Slurm jobs, one job per task. It is
+[a program of its own](https://github.com/thewillyP/clearml-slurm-autoscaler), and this button gives it a place to run.
+
+- `clearml-server` must have been started and be on, and the helper on Torch must be running, see below. Leave
+  `clearml-server` on while jobs run, because they report to it.
+- Start submits a small Slurm job that lasts up to a week. Then start it again. Stop ends it, and the jobs it has
+  submitted go on. The next start picks them up.
+- While `clearml-server` is off, it waits and tries again every 30 seconds.
+- A task needs a container image with `clearml-agent` in it. It can bring any `sbatch` options, see the page of the
+  program. The defaults are at the top of `clearml-slurm-autoscaler/queues/torch.sh`: 4 CPUs, 16 GB and 3 hours. The
+  output of the Slurm jobs is in `/scratch/$USER/logs`.
+- Another script in `queues` is another queue, named like the script.
+
+Jobs need the keys under `/clearml/jobs/` in the AWS Parameter Store. At every start, the laptop helper reads them there
+and saves them on Torch in `~/.torch-helper/clearml-slurm-autoscaler/keys`, a file only your account can open. Jobs read
+that file when they begin, so delete it only when none are left. The AWS key in it reaches nothing but the files of
+jobs. The key in `~/.aws` never leaves the laptop. Jenkins never sees either of them.
+
 ## Start the helper on Torch
 
 Torch wants the VPN and a Microsoft login. The Slurm job joins Tailscale, so only starting it needs these two. It runs
@@ -130,8 +151,8 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
 
 ## Change something
 
-- `jenkins/deploy.groovy` has the list of things: places, image, command and ports. Jenkins reads it from this folder at
-  every press, so save it and press.
+- `jenkins/deploy.groovy` has the list of things: places, image, command, ports, and where their keys are in the AWS
+  Parameter Store. Jenkins reads it from this folder at every press, so save it and press.
 - `jenkins/jobs.groovy` has the buttons. A new thing needs its name there as well.
 - `laptop`, `torch` and `aws` have one place each. `start` and `stop` in there do the work.
 - `clearml-server` is ClearML itself and knows nothing about the machine it runs on. `containers` has its containers and
@@ -141,7 +162,8 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
   after a stop.
 - `aws` knows nothing about ClearML. `machine` describes a machine for any thing, `shared` what exists only once, such
   as the cost limit, and `on-machine` runs on the machine: it loads the data, calls `up` or `down`, and saves the data.
-- `torch/on-torch` is copied to Torch each time Jenkins connects to it, so a change there needs no VPN.
+- `torch/on-torch` and `clearml-slurm-autoscaler` are copied to Torch each time Jenkins connects to it, so a change
+  there needs no VPN. A thing with a file `job` of its own runs that on Torch, any other `torch/on-torch/thing-job`.
 - `jenkins/casc.yaml` has the list of helpers.
 
 After a change to anything but `jenkins/deploy.groovy`, run `docker compose up --build --detach` again.

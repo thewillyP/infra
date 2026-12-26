@@ -11,3 +11,4 @@ RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 COPY jenkins/casc.yaml jenkins/jobs.groovy torch/torch-helper.groovy /usr/local/jenkins/
 COPY --chmod=755 torch/connect-torch /usr/local/jenkins/
 COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
+COPY --chmod=755 clearml-slurm-autoscaler/ /usr/local/lib/torch-helper/clearml-slurm-autoscaler/

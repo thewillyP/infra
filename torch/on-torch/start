@@ -12,4 +12,6 @@ fi
 options=()
 if [ "$GPU" = true ]; then options+=(--gres=gpu:1); fi
 read -ra typed <<< "${SLURM:-}"
-../run-job "${options[@]}" "${typed[@]}" --job-name="$WHAT" ../thing-job
+job=../thing-job
+if [ -f job ]; then job=./job; fi
+../run-job "${options[@]}" "${typed[@]}" --job-name="$WHAT" "$job"
