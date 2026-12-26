@@ -1,0 +1,5 @@
+PLACES=laptop torch
+IMAGE=ghcr.io/thewillyp/haskell-devenv:9.12
+COMMAND=devserver
+PORTS=2003
+SSH_PORT=2003

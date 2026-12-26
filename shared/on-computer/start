@@ -1,0 +1,23 @@
+#!/bin/bash
+# Starts WHAT on the computer this is on. If its data belongs in S3 and is not here yet, it comes from the copy there.
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./settings
+exec 9> lock; flock 9
+
+if [ -n "$COPY" ] && [ ! -d containers/data ]; then
+    rm -rf new && mkdir new
+    copies=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$COPY" --no-paginate --query KeyCount)
+    if [ "$copies" = 0 ]; then
+        echo "There is no copy in S3 yet, so $WHAT starts empty."
+        mkdir new/data
+    else
+        aws s3 cp --only-show-errors "s3://$BUCKET/$COPY" - | zstd --decompress \
+            | tar --extract --numeric-owner --directory new
+        echo "Loaded $(du --summarize --human-readable new/data | cut -f1) from S3."
+    fi
+    mv new/data containers/data
+fi
+
+bash containers/up
+echo "The disk is $(df --output=pcent . | tail -1 | tr -d ' ') full."

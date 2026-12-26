@@ -1,74 +1,50 @@
-def things = [
-    'python-devenv': [
-        places: ['laptop', 'torch'],
-        image: 'ghcr.io/thewillyp/python-devenv:3.13',
-        command: 'devserver',
-        ports: '2001 8888',
-        sshPort: '2001',
-        keys: '',
-    ],
-    'haskell-devenv': [
-        places: ['laptop', 'torch'],
-        image: 'ghcr.io/thewillyp/haskell-devenv:9.12',
-        command: 'devserver',
-        ports: '2003',
-        sshPort: '2003',
-        keys: '',
-    ],
-    'clearml-server': [
-        places: ['laptop', 'aws'],
-        image: '',
-        command: '',
-        ports: '',
-        sshPort: '',
-        keys: '',
-    ],
-    'clearml-slurm-autoscaler': [
-        places: ['torch'],
-        image: '',
-        command: '',
-        ports: '',
-        sshPort: '',
-        keys: '/clearml/jobs',
-    ],
-]
+def settingsIn(String folder) {
+    def settings = [:]
+    for (line in new File("/infra/${folder}/settings").text.readLines()) {
+        if (line && !line.startsWith('#')) {
+            def (name, value) = line.split('=', 2)
+            settings[name] = value
+        }
+    }
+    return settings
+}
 
-if (!(params.WHERE in things[params.WHAT].places)) {
-    error("${params.WHAT} runs on ${things[params.WHAT].places.join(' or ')}, not on ${params.WHERE}.")
+def thing = settingsIn("things/${params.WHAT}")
+def place = settingsIn("places/${params.WHERE}")
+def places = thing.PLACES.split(' ')
+
+if (!(params.WHERE in places)) {
+    error("${params.WHAT} runs on ${places.join(' or ')}, not on ${params.WHERE}.")
 }
 
 pipeline {
     agent {
         label {
-            label params.WHERE
+            label place.HELPER
             retries 2
         }
-    }
-
-    environment {
-        IMAGE = "${things[params.WHAT].image}"
-        COMMAND = "${things[params.WHAT].command}"
-        PORTS = "${things[params.WHAT].ports}"
-        SSH_PORT = "${things[params.WHAT].sshPort}"
-        KEYS = "${things[params.WHAT].keys}"
     }
 
     stages {
         stage('Keys') {
             when {
                 beforeAgent true
-                expression { params.ACTION == 'start' && things[params.WHAT].keys }
+                expression { params.ACTION == 'start' && thing.KEYS }
             }
             agent {
                 label 'laptop'
             }
             steps {
-                sh 'send-keys'
+                withEnv(["KEYS=${thing.KEYS}"]) {
+                    sh 'send-keys'
+                }
             }
         }
         stage('Run') {
             steps {
-                sh 'PATH="/usr/local/lib/$WHERE:$PATH"; "$ACTION"'
+                withEnv((thing + place).collect { name, value -> "${name}=${value}".toString() }) {
+                    sh '"$ACTION"'
+                }
             }
         }
     }

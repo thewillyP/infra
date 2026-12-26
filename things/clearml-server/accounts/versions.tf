@@ -3,7 +3,7 @@ terraform {
 
   backend "s3" {
     bucket       = var.bucket
-    key          = "tofu/aws-shared.tfstate"
+    key          = "tofu/clearml-server.tfstate"
     region       = "us-east-1"
     use_lockfile = true
   }
@@ -13,10 +13,18 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.75"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.30"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.9"
+    }
   }
 }
 
 variable "bucket" {
   type        = string
-  description = "Holds OpenTofu's notes and a copy of the data of each thing. The scripts in aws set it."
+  description = "Holds OpenTofu's notes. The scripts in shared set it."
 }

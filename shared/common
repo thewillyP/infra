@@ -1,0 +1,67 @@
+#!/bin/bash
+# What start and stop share. WHAT is a folder in things, WHERE is a folder in places. The file place in that one says
+# how to get a computer (get_computer), run a script of the thing on it (run_there) and give it back (give_back).
+
+shared=/usr/local/lib/shared
+thing=/usr/local/lib/things/$WHAT
+place=/usr/local/lib/places/$WHERE
+export AWS_REGION=us-east-1
+export BUCKET=thewillyp-infra
+export TF_VAR_bucket=$BUCKET
+export TF_VAR_what=$WHAT
+
+# Where the data goes in S3. If this is empty, the data stays where the thing runs.
+COPY=
+if [ -n "${ONE_COPY:-}" ]; then
+    COPY=$WHAT/data.tar.zst
+elif [ -n "${FORGETS:-}" ]; then
+    COPY=$WHAT/$WHERE/data.tar.zst
+fi
+
+exec 9> "/tmp/$WHAT.lock"
+if ! flock --nonblock 9; then echo "$WHAT is still being started or stopped."; exit 1; fi
+
+have_bucket() { aws s3api head-bucket --bucket "$BUCKET" > /dev/null 2>&1 || aws s3 mb "s3://$BUCKET"; }
+
+in_folder() { TF_DATA_DIR=/tmp/tofu/$WHAT$1 tofu -chdir="$1" "${@:2}"; }
+
+prepare() { in_folder "$1" init -input=false -no-color; }
+
+make() {
+    prepare "$1"
+    in_folder "$1" apply -auto-approve -input=false -no-color -lock-timeout=5m "${@:2}"
+}
+
+# The object "place" in S3 says where the thing is on. S3 lets only one place write it, so the thing cannot be on twice.
+take_place() {
+    local new now
+    new=$(mktemp)
+    echo "$WHERE" > "$new"
+    if aws s3api put-object --bucket "$BUCKET" --key "$WHAT/place" --body "$new" --if-none-match '*' \
+        > /dev/null 2>&1; then return; fi
+    now=$(aws s3 cp --only-show-errors "s3://$BUCKET/$WHAT/place" -)
+    if [ "$now" != "$WHERE" ]; then echo "$WHAT is already on, in the place $now. Stop it there first."; exit 1; fi
+}
+
+leave_place() { aws s3 rm --only-show-errors "s3://$BUCKET/$WHAT/place"; }
+
+# Puts everything the computer needs into one folder: the scripts, the containers and the settings.
+pack() {
+    local name
+    packed=/tmp/packed/$WHAT
+    rm -rf "$packed" && mkdir -p "$packed"
+    cp -r $shared/on-computer/. "$packed/"
+    if [ -d "$thing/containers" ]; then
+        cp -r "$thing/containers" "$packed/"
+    else
+        cp -r $shared/one-container "$packed/containers"
+        cat ~/.ssh/*.pub > "$packed/containers/authorized_keys"
+    fi
+    if [ -f "$thing/$WHERE.yaml" ]; then cp "$thing/$WHERE.yaml" "$packed/containers/compose.override.yaml"; fi
+
+    for name in WHAT BUCKET AWS_REGION COPY IMAGE COMMAND PORTS SSH_PORT CONTAINER_OPTIONS ADDRESS; do
+        printf 'export %s=%q\n' "$name" "${!name:-}"
+    done > "$packed/settings"
+}
+
+source "$place/place"

@@ -4,7 +4,7 @@ set -euo pipefail
 
 state=$HOME/torch-helper
 
-(cd /usr/local/lib/torch-helper && tar --create *) \
+for-torch \
     | SSH_ASKPASS=ask-pin SSH_ASKPASS_REQUIRE=force \
         ssh -o ControlPath=none -o NumberOfPasswordPrompts=1 torch '
             mkdir -p ~/.torch-helper

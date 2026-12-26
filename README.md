@@ -47,7 +47,7 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 
 - The helper on Torch must be running, see below. The box gets 4 CPUs and 24 GB for 6 hours.
 - `SLURM` takes any `sbatch` options, without quotes, for example `--time=12:00:00 --mem=64G`. They win over the
-  defaults, which are at the top of `torch/on-torch/thing-job`.
+  defaults, which are at the top of `places/torch/on-torch/thing-job`.
 - `GPU` asks for one GPU of any kind. For a certain kind, tick it and also type for example `--gres=gpu:l40s:1`.
 - The first time, a Tailscale link appears. Open it and log in. If the output then says the node is locked out, run the
   `tailscale lock sign` command it shows on the laptop.
@@ -114,8 +114,8 @@ Nothing can connect to it from outside. It opens a tunnel to Cloudflare.
 - After a restart of the laptop or of Docker, it goes on by itself. `colima stop` is fine. `colima delete` is not: it
   deletes everything since the last stop.
 - It needs about 2.5 GB of the memory of Colima, next to everything else in it. With 8 GB, that fits only while no dev
-  box is in use. With both on, use for example `colima start --cpu 4 --memory 12`. `clearml-server/laptop.yaml` keeps
-  it this small.
+  box is in use. With both on, use for example `colima start --cpu 4 --memory 12`. The file
+  `things/clearml-server/laptop.yaml` keeps it this small.
 - Its data is in the Docker volume `infra_things`.
 
 ### On AWS
@@ -161,8 +161,8 @@ To send jobs from a computer, run `clearml-init` there and paste what the websit
   submitted go on. The next start picks them up.
 - While `clearml-server` is off, it waits and tries again every 30 seconds.
 - A task needs a container image with `clearml-agent` in it. It can bring any `sbatch` options, see the page of the
-  program. The defaults are at the top of `clearml-slurm-autoscaler/queues/torch.sh`: 4 CPUs, 16 GB and 3 hours. The
-  output of the Slurm jobs is in `/scratch/$USER/logs`.
+  program. The defaults are at the top of `things/clearml-slurm-autoscaler/queues/torch.sh`: 4 CPUs, 16 GB and 3 hours.
+  The output of the Slurm jobs is in `/scratch/$USER/logs`.
 - A job sees your folder `/scratch/$USER` under the same path as on Torch. Everything else it writes is gone when it
   ends.
 - Another script in `queues` is another queue, named like the script.
@@ -192,22 +192,52 @@ again by itself. If the helper stays offline, open `Manage Jenkins`, `Nodes`, `t
 
 On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows what the Slurm job is doing.
 
+## How it is built
+
+There are two kinds of folders, and they do not know each other:
+
+- `things` has a folder for each thing. It says what to run, never where.
+- `places` has a folder for each place. It says how to get a computer there, never what for.
+
+`shared` puts the two together. `start` gets a computer from the place, loads the data and runs the thing. `stop` does
+the same backwards.
+
+A thing has a file `settings`, which `deploy` reads at every press. Everything else is only there if the thing needs it:
+
+| file | what for |
+|---|---|
+| `settings` | `PLACES` it may run in. `IMAGE`, `COMMAND`, `PORTS` and `SSH_PORT` if it is one container. |
+| `containers` | for more than one container: how they start (`up`) and stop (`down`), with their data in `data` |
+| `accounts` | what it needs besides a computer, such as web addresses, passwords and rights, for OpenTofu |
+| `aws.tfvars` | the kind of machine and the disk it gets on AWS |
+| `laptop.yaml` | what is different for `containers` in this place, such as less memory. Any place can have one. |
+| `job` | a Slurm job of its own for Torch |
+
+`ONE_COPY=yes` in `settings` means that all places share one copy of the data, so it can be on in only one of them at a
+time. `KEYS` is where its keys are in the AWS Parameter Store. They are sent to Torch.
+
+A place has a file `settings` with the helper that does the work, and a file `place` with three functions:
+
+| function | what it does |
+|---|---|
+| `get_computer` | makes sure there is a computer |
+| `run_there` | copies a folder to it and runs a script in there |
+| `give_back` | gives the computer back once the data is safe |
+
+`FORGETS=yes` in `settings` means that the computer is gone after stop, so the data of everything there goes to S3.
+
+Torch is different, because Slurm gives out its computers and they have no Docker. It has a `start` and `stop` of its
+own in `places/torch/on-torch`, which run on Torch.
+
 ## Change something
 
-- `jenkins/deploy.groovy` has the list of things: places, image, command, ports, and where their keys are in the AWS
-  Parameter Store. Jenkins reads it from this folder at every press, so save it and press.
-- `jenkins/jobs.groovy` has the buttons. A new thing needs its name there as well.
-- `laptop`, `torch` and `aws` have one place each. `start` and `stop` in there do the work.
-- `clearml-server` is ClearML itself and knows nothing about the machine it runs on. `containers` has its containers and
-  how they start (`up`) and stop (`down`). `accounts` has what it needs besides: the web addresses, the passwords and
-  the bucket for files, described for OpenTofu. The addresses and the name of the bucket are in `settings.tf`.
-- `clearml-server/aws.tfvars` is the kind of machine and the disk it gets on AWS, and `clearml-server/laptop.yaml` is
-  what is different on the laptop, such as less memory. A change counts from the next start after a stop.
-- `aws` knows nothing about ClearML. `machine` describes a machine for any thing, `shared` what exists only once, such
-  as the cost limit, and `on-machine` runs where the thing runs, on AWS or on the laptop: it loads the data, calls `up`
-  or `down`, and saves the data.
-- `torch/on-torch` and `clearml-slurm-autoscaler` are copied to Torch each time Jenkins connects to it, so a change
-  there needs no VPN. A thing with a file `job` of its own runs that on Torch, any other `torch/on-torch/thing-job`.
-- `jenkins/casc.yaml` has the list of helpers.
+- **A new thing:** add its folder to `things`, and its name to the list in `jenkins/jobs.groovy`.
+- **A new place:** add its folder to `places`, and its name to the same list. Then add it to `PLACES` of the things that
+  may run there.
+- **A setting:** change it in the file `settings` of the thing, save and press.
+- `shared/account` is what exists only once on AWS, such as the cost limit and how long old copies stay.
+- What goes to Torch is copied there each time Jenkins connects to it, so a change needs no VPN.
+- `helper` is the container that does the work on the laptop. `jenkins/casc.yaml` has the list of helpers.
 
-After a change to anything but `jenkins/deploy.groovy`, run `docker compose up --build --detach` again.
+A change to `settings` or `jenkins/deploy.groovy` counts at the next press. After any other change, run
+`docker compose up --build --detach` again.

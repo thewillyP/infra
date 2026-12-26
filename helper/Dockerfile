@@ -16,14 +16,13 @@ COPY --from=aws /usr/local/aws-cli /usr/local/aws-cli
 RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws
 
 ENV TF_PLUGIN_CACHE_DIR=/usr/local/lib/tofu-plugins
-COPY clearml-server/accounts/versions.tf clearml-server/accounts/.terraform.lock.hcl /tmp/plugins/
+COPY things/clearml-server/accounts/versions.tf things/clearml-server/accounts/.terraform.lock.hcl /tmp/plugins/
 RUN mkdir "$TF_PLUGIN_CACHE_DIR" && tofu -chdir=/tmp/plugins init -backend=false -input=false && rm -r /tmp/plugins
 
-COPY --chmod=755 laptop/connect laptop/start laptop/stop laptop/start-from-copy laptop/stop-to-copy /usr/local/bin/
-COPY --chmod=755 torch/ask-pin torch/start-torch-helper torch/send-keys /usr/local/bin/
-COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
-COPY --chmod=755 clearml-slurm-autoscaler/ /usr/local/lib/torch-helper/clearml-slurm-autoscaler/
-COPY aws/ /usr/local/lib/aws/
-COPY clearml-server/ /usr/local/lib/things/clearml-server/
+COPY --chmod=755 helper/connect /usr/local/bin/
+COPY --chmod=755 shared/ /usr/local/lib/shared/
+COPY --chmod=755 places/ /usr/local/lib/places/
+COPY --chmod=755 things/ /usr/local/lib/things/
+ENV PATH=/usr/local/lib/shared:/usr/local/lib/places/torch:$PATH
 
 ENTRYPOINT ["connect"]

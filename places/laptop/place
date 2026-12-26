@@ -1,0 +1,21 @@
+#!/bin/bash
+# This computer. While a thing is on, its folder is in the Docker volume infra_things.
+
+ADDRESS=localhost
+CONTAINER_OPTIONS="--volume $LAPTOP_HOME/dev:/root/dev"
+things=$(docker volume inspect --format '{{.Mountpoint}}' infra_things)
+
+get_computer() {
+    if ! mountpoint --quiet "$things"; then
+        echo "Docker keeps the volume in $things. Put this path into compose.yaml."
+        exit 1
+    fi
+}
+
+run_there() {
+    mkdir -p "$things/$WHAT"
+    cp -r "$packed/." "$things/$WHAT/"
+    bash "$things/$WHAT/$1"
+}
+
+give_back() { rm -r "${things:?}/$WHAT"; }

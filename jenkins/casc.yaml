@@ -13,7 +13,7 @@ jenkins:
   nodes:
     - permanent:
         name: laptop
-        labelString: laptop aws
+        labelString: laptop
         remoteFS: .
         numExecutors: 2
         mode: EXCLUSIVE

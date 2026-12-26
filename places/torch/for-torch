@@ -1,0 +1,8 @@
+#!/bin/bash
+# Prints what belongs on Torch as a tar archive: the scripts for Torch, and the things that have a job of their own.
+set -euo pipefail
+
+cd /usr/local/lib/things
+own=(*/job)
+cd /usr/local/lib/places/torch/on-torch
+tar --create * --directory /usr/local/lib/things "${own[@]%/job}"

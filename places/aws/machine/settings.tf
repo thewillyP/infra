@@ -5,7 +5,7 @@ variable "what" {
 
 variable "bucket" {
   type        = string
-  description = "Holds OpenTofu's notes and a copy of the data of each thing. The scripts in aws set it."
+  description = "Holds OpenTofu's notes and a copy of the data of each thing. The scripts in shared set it."
 }
 
 variable "on" {

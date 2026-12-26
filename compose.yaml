@@ -11,13 +11,15 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - ./jenkins:/infra/jenkins:ro
+      - ./things:/infra/things:ro
+      - ./places:/infra/places:ro
       - ${HOME}/.ssh:/root/.ssh:ro
       - torch_helper:/root/torch-helper:ro
 
   laptop:
     build:
       context: .
-      dockerfile: laptop/Dockerfile
+      dockerfile: helper/Dockerfile
     restart: unless-stopped
     environment:
       HELPER_NAME: laptop

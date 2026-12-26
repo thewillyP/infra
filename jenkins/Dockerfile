@@ -8,7 +8,7 @@ ENV CASC_JENKINS_CONFIG=/usr/local/jenkins/casc.yaml
 COPY jenkins/plugins.txt /usr/share/jenkins/ref/plugins.txt
 RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
-COPY jenkins/casc.yaml jenkins/jobs.groovy torch/torch-helper.groovy /usr/local/jenkins/
-COPY --chmod=755 torch/connect-torch /usr/local/jenkins/
-COPY --chmod=755 torch/on-torch/ /usr/local/lib/torch-helper/
-COPY --chmod=755 clearml-slurm-autoscaler/ /usr/local/lib/torch-helper/clearml-slurm-autoscaler/
+COPY jenkins/casc.yaml jenkins/jobs.groovy places/torch/torch-helper.groovy /usr/local/jenkins/
+COPY --chmod=755 places/torch/connect-torch /usr/local/jenkins/
+COPY --chmod=755 places/torch/ /usr/local/lib/places/torch/
+COPY --chmod=755 things/ /usr/local/lib/things/

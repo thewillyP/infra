@@ -1,0 +1,3 @@
+HELPER=laptop
+# Stop deletes the machine and its disk, so the data of everything here goes to S3.
+FORGETS=yes

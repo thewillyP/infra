@@ -1,0 +1,14 @@
+#!/bin/bash
+# Starts WHAT in the place WHERE.
+set -euo pipefail
+source /usr/local/lib/shared/common
+
+if [ -n "$COPY" ] || [ -d "$thing/accounts" ]; then have_bucket; fi
+if [ -n "${ONE_COPY:-}" ]; then take_place; fi
+if [ -d "$thing/accounts" ]; then
+    make $shared/account
+    make "$thing/accounts"
+fi
+get_computer
+pack
+run_there start

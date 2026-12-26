@@ -1,0 +1,13 @@
+#!/bin/bash
+# Stops WHAT in the place WHERE. Data that belongs in S3 is saved there first, and only then the computer is given back.
+set -euo pipefail
+source /usr/local/lib/shared/common
+
+if [ -n "${ONE_COPY:-}" ]; then take_place; fi
+pack
+trap 'echo "Stopping went wrong, so nothing was deleted. Press stop again."' EXIT
+run_there stop
+trap - EXIT
+give_back
+if [ -n "${ONE_COPY:-}" ]; then leave_place; fi
+echo "$WHAT is off."

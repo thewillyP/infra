@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stops the container of WHAT.
+set -euo pipefail
+
+if [ -z "$(docker ps --quiet --filter "name=^$WHAT$")" ]; then echo "$WHAT was not on."; exit; fi
+docker stop "$WHAT"

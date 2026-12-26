@@ -1,8 +1,7 @@
 *
+!helper
 !jenkins
-!aws
-!clearml-server
-!clearml-slurm-autoscaler
-!laptop
-!torch
+!places
+!shared
+!things
 **/.terraform

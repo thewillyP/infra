@@ -1,0 +1,17 @@
+#!/bin/bash
+# Shuts WHAT down. If its data belongs in S3, this succeeds only if the copy there is the same as the data on the disk.
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./settings
+exec 9> lock; flock 9
+
+if [ -z "$COPY" ]; then exec bash containers/down; fi
+if [ ! -d containers/data ]; then echo "There is no data here, so there is nothing to save."; exit; fi
+
+bash containers/down
+cd containers
+size=$(du --summarize --bytes data | cut -f1)
+tar --create --numeric-owner data | zstd --threads=0 \
+    | aws s3 cp --only-show-errors --expected-size "$size" - "s3://$BUCKET/$COPY"
+aws s3 cp --only-show-errors "s3://$BUCKET/$COPY" - | zstd --decompress | tar --compare --numeric-owner
+echo "Saved $(numfmt --to=iec "$size") to S3 and checked it."

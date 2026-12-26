@@ -1,7 +1,0 @@
-#!/bin/bash
-# Stops WHAT on this computer.
-set -euo pipefail
-
-if [ -d "/usr/local/lib/things/$WHAT" ]; then exec stop-to-copy; fi
-
-docker stop "$WHAT"

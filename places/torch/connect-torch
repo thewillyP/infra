@@ -7,5 +7,5 @@ torch=(ssh -F /root/torch-helper/config torch-helper)
 echo "Waiting for Torch. If this takes long, press start-torch-helper." >&2
 until "${torch[@]}" true < /dev/null; do sleep 10; done
 
-(cd /usr/local/lib/torch-helper && tar --create *) | "${torch[@]}" ssh torch-base tar --extract --directory .torch-helper
+/usr/local/lib/places/torch/for-torch | "${torch[@]}" ssh torch-base tar --extract --directory .torch-helper
 exec "${torch[@]}" ssh torch-base .torch-helper/agent

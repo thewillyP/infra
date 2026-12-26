@@ -1,0 +1,3 @@
+PLACES=laptop aws
+# Its data is one copy in S3 for all places, so it can be on in only one of them at a time.
+ONE_COPY=yes

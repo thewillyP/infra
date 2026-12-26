@@ -1,0 +1,19 @@
+#!/bin/bash
+# Starts WHAT as one container from its image. Its home folder is the Docker volume WHAT-home. Data that belongs in S3
+# is in the folder data, and then Docker keeps the volume there.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if [ -d data ]; then
+    docker volume create --opt type=none --opt o=bind --opt device="$PWD/data" "$WHAT-home" > /dev/null
+fi
+
+options=()
+for port in $PORTS; do options+=(--publish "127.0.0.1:$port:$port"); done
+docker run --detach --rm --pull always --name "$WHAT" "${options[@]}" \
+    --volume "$WHAT-home:/root" $CONTAINER_OPTIONS \
+    "$IMAGE" "$COMMAND"
+docker exec --interactive "$WHAT" \
+    bash -c 'install -d -m 700 /root/.ssh && cat > /root/.ssh/authorized_keys' < authorized_keys
+
+echo "Running. Log in with: ssh -p $SSH_PORT root@$ADDRESS"

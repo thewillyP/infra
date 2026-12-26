@@ -1,0 +1,52 @@
+#!/bin/bash
+# A machine on AWS for each thing. The file aws.tfvars of the thing says how big it is.
+
+machine_is() { make $place/machine -var-file="$thing/aws.tfvars" -var "on=$1"; }
+
+get_computer() { machine_is true; }
+
+run_there() {
+    local machine id status files=s3://$BUCKET/$WHAT/scripts
+    prepare "$place/machine"
+    machine=$(in_folder "$place/machine" output -raw machine)
+    if [ -z "$machine" ]; then echo "$WHAT has no machine on AWS."; return; fi
+
+    cp "$place/install-docker" "$packed/"
+    aws s3 cp --recursive --only-show-errors "$packed" "$files"
+    echo "Waiting for the machine $machine."
+    until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$machine" \
+        --query 'InstanceInformationList[].PingStatus' --output text)" = Online ]; do sleep 5; done
+
+    id=$(aws ssm send-command --instance-ids "$machine" --document-name AWS-RunShellScript \
+        --parameters "executionTimeout=[\"43200\"],commands=[
+            \"set -e\",
+            \"aws s3 cp --recursive --only-show-errors $files /opt/$WHAT\",
+            \"bash /opt/$WHAT/install-docker\",
+            \"bash /opt/$WHAT/$1\"]" \
+        --query Command.CommandId --output text)
+    echo "Running $1 on the machine. What it printed comes at the end."
+    until status=$(aws ssm list-command-invocations --command-id "$id" \
+        --query 'CommandInvocations[].Status' --output text) && [[ $status =~ Success|Failed|Cancelled|TimedOut ]]; do
+        sleep 5
+    done
+    aws ssm get-command-invocation --command-id "$id" --instance-id "$machine" \
+        --query 'join(`\n`, [StandardOutputContent, StandardErrorContent])' --output text
+    if [ "$status" != Success ]; then echo "The machine is still on and costs money."; exit 1; fi
+}
+
+give_back() {
+    local disks
+    machine_is false
+    for try in {1..24}; do
+        disks=$(aws ec2 describe-volumes --filters "Name=tag:Name,Values=$WHAT" \
+            --query 'Volumes[].VolumeId' --output text)
+        if [ -z "$disks" ]; then
+            echo "AWS has no machine and no disk for $WHAT any more. Only S3 costs money now."
+            return
+        fi
+        sleep 5
+    done
+    echo "The machine is deleted, but its disk $disks is still there and costs money."
+    echo "Delete it on the AWS website: EC2, Volumes."
+    exit 1
+}
