@@ -27,5 +27,6 @@ done < ~/.torch-helper/clearml-slurm-autoscaler/keys
 exec singularity exec --containall --cleanenv "${options[@]}" \
     --bind "$SLURM_TMPDIR/tmp":/tmp \
     --bind "$SLURM_TMPDIR/home":"$HOME" \
+    --bind "/scratch/$USER" \
     "$image" bash -c "$TASK_SETUP
 exec clearml-agent execute --full-monitoring --id $TASK_ID"

@@ -122,6 +122,8 @@ AWS.
 - A task needs a container image with `clearml-agent` in it. It can bring any `sbatch` options, see the page of the
   program. The defaults are at the top of `clearml-slurm-autoscaler/queues/torch.sh`: 4 CPUs, 16 GB and 3 hours. The
   output of the Slurm jobs is in `/scratch/$USER/logs`.
+- A job sees your folder `/scratch/$USER` under the same path as on Torch. Everything else it writes is gone when it
+  ends.
 - Another script in `queues` is another queue, named like the script.
 
 Jobs need the keys under `/clearml/jobs/` in the AWS Parameter Store. At every start, the laptop helper reads them there
