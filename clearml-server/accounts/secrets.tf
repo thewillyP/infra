@@ -1,5 +1,8 @@
 resource "random_password" "secret" {
-  for_each = toset(["web password", "session", "token", "apiserver key", "apiserver secret", "jobs key", "jobs secret"])
+  for_each = toset([
+    "web password", "session", "token",
+    "apiserver key", "apiserver secret", "fileserver key", "fileserver secret", "jobs key", "jobs secret",
+  ])
 
   length  = 50
   special = false
@@ -10,15 +13,19 @@ locals {
   secret = { for name, password in random_password.secret : name => password.result }
 
   server = {
-    TUNNEL_TOKEN   = data.cloudflare_zero_trust_tunnel_cloudflared_token.server.token
-    DISPLAYED_URLS = jsonencode({ apiServer = "https://${local.api_name}", filesServer = local.files })
+    TUNNEL_TOKEN  = data.cloudflare_zero_trust_tunnel_cloudflared_token.server.token
+    API_URL       = "https://${local.api_name}"
+    FILES_URL     = "https://${local.files_name}"
+    COOKIE_DOMAIN = ".${local.domain}"
 
-    CLEARML__secure__http__session_secret__apiserver     = local.secret["session"]
-    CLEARML__secure__auth__token_secret                  = local.secret["token"]
-    CLEARML__secure__credentials__apiserver__user_key    = local.secret["apiserver key"]
-    CLEARML__secure__credentials__apiserver__user_secret = local.secret["apiserver secret"]
-    CLEARML__secure__credentials__jobs__user_key         = local.secret["jobs key"]
-    CLEARML__secure__credentials__jobs__user_secret      = local.secret["jobs secret"]
+    CLEARML__secure__http__session_secret__apiserver      = local.secret["session"]
+    CLEARML__secure__auth__token_secret                   = local.secret["token"]
+    CLEARML__secure__credentials__apiserver__user_key     = local.secret["apiserver key"]
+    CLEARML__secure__credentials__apiserver__user_secret  = local.secret["apiserver secret"]
+    CLEARML__secure__credentials__fileserver__user_key    = local.secret["fileserver key"]
+    CLEARML__secure__credentials__fileserver__user_secret = local.secret["fileserver secret"]
+    CLEARML__secure__credentials__jobs__user_key          = local.secret["jobs key"]
+    CLEARML__secure__credentials__jobs__user_secret       = local.secret["jobs secret"]
 
     CLEARML__apiserver__auth__fixed_users__users = jsonencode([{
       username = "admin"
@@ -30,7 +37,7 @@ locals {
   jobs = {
     CLEARML_API_HOST       = "https://${local.api_name}"
     CLEARML_WEB_HOST       = "https://${local.web_name}"
-    CLEARML_FILES_HOST     = local.files
+    CLEARML_FILES_HOST     = "https://${local.files_name}"
     CLEARML_API_ACCESS_KEY = local.secret["jobs key"]
     CLEARML_API_SECRET_KEY = local.secret["jobs secret"]
     AWS_ACCESS_KEY_ID      = aws_iam_access_key.jobs.id

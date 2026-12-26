@@ -94,14 +94,14 @@ Then:
   The first start creates it.
 - Jobs connect to `https://clearml-api.thewillyp.com`. Everything a job needs is in the Parameter Store under
   `/clearml/jobs/`, each value named like its environment variable.
-- There is no ClearML file server, see below. What jobs upload goes straight to the S3 bucket `thewillyp-clearml`.
-  Deleting a job on the website deletes its files.
+- ClearML's file server is `https://clearml-files.thewillyp.com`. It takes the same login as the website, or the key of
+  a job. Deleting a job on the website deletes its files, there and in S3.
 - Tasks in the queue `services`, such as sweeps, run on the machine itself. Stop ends them.
 - Stop shuts ClearML down, saves its data to the S3 bucket `thewillyp-infra` and compares the copy with the original.
   Only then it deletes the machine and its disk, and it says so once AWS has neither any more. If saving goes wrong,
   the machine stays on and the output says so.
 - Start loads this copy on a new machine. A crash or a restart of the machine loses nothing. If its disk itself is
-  lost, everything since the last stop is gone, except the files in S3.
+  lost, everything since the last stop is gone, except what jobs sent straight to S3.
 - The disk is what AWS calls EBS, a part of EC2. It costs $0.08 per GB a month while it exists and is in the $0.22. To
   see that none is left, open `EC2`, `Volumes` on the AWS website.
 - An email comes when a month costs more than $10, and again at $20. Nothing is turned off by it.
@@ -109,20 +109,28 @@ Then:
 Nothing can connect to the machine from outside. It opens a tunnel to Cloudflare, and the buttons reach it through
 AWS.
 
-### S3 instead of the ClearML file server
+### Where files go
 
-ClearML normally comes with a file server, which keeps the files jobs upload, such as models and images, on the disk of
-the server. This setup leaves it out and keeps them in S3. This is our own choice: ClearML's docs show only a web
-address for `files_server`, never a bucket.
+- A job uploads its checkpoints and images, also images of plots, to the address in `default_output_uri` in the
+  `~/clearml.conf` of the computer that sent it. Here that is `s3://thewillyp-clearml`, so they go straight to the S3
+  bucket and never touch the machine.
+- Without that line they go to the file server. That is on the disk of the machine, so stop saves it to S3 with
+  everything else and start loads it again.
+- The code of a job must ask for this: `output_uri=True` in `Task.init`, and after it, for images,
+  `task.get_logger().set_default_upload_destination(uri=task.output_uri)`.
+- The website shows images from S3 only if the browser has the AWS key. Type it in once under `Settings`,
+  `Configuration`, `Web App Cloud Access`: the bucket, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from
+  `/clearml/jobs/`, and the region `us-east-1`. Graphs of numbers need no key, they are in the database of the server.
+- Without an `s3://` address, one upload can be at most 100 MB, because it passes through Cloudflare.
+- Whatever uploads to S3 needs the AWS key under `/clearml/jobs/` and the Python package `clearml[s3]`. Jobs get the key
+  by themselves.
 
-- The setting `files_server`, normally the web address of the file server, is the address of the bucket here:
-  `s3://thewillyp-clearml`. As an environment variable it is `CLEARML_FILES_HOST`.
-- Everything else, such as the list of jobs, their settings, console output and graphs, is still on the server.
-- Whatever uploads needs the AWS key under `/clearml/jobs/` and the Python package `clearml[s3]`. Plain `clearml` fails
-  with `AWS S3 storage driver (boto3) not found`.
-- `clearml-init` does not know about this and writes a wrong address. After it, correct two places in `~/clearml.conf`
-  by hand: `files_server` near the top, and `key`, `secret` and `region` (`us-east-1`) under `aws`, `s3`. The values are
-  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` under `/clearml/jobs/`.
+To send jobs from a computer, run `clearml-init` there and paste what the website shows under `Settings`, `Workspace`,
+`Create new credentials`. Then fill in two places in `~/clearml.conf`:
+
+- `key`, `secret` and `region` (`us-east-1`) under `aws`, `s3`. The first two are `AWS_ACCESS_KEY_ID` and
+  `AWS_SECRET_ACCESS_KEY` under `/clearml/jobs/`.
+- `default_output_uri` under `development`: `s3://thewillyp-clearml`.
 
 ## ClearML jobs on Torch
 
@@ -174,7 +182,7 @@ On Torch, everything is in `~/.torch-helper`, and `~/.torch-helper/log` shows wh
 - `laptop`, `torch` and `aws` have one place each. `start` and `stop` in there do the work.
 - `clearml-server` is ClearML itself and knows nothing about the machine it runs on. `containers` has its containers and
   how they start (`up`) and stop (`down`). `accounts` has what it needs besides: the web addresses, the passwords and
-  the bucket for files, described for OpenTofu. The addresses and the place for files are at the top of `settings.tf`.
+  the bucket for files, described for OpenTofu. The addresses and the name of the bucket are in `settings.tf`.
 - `clearml-server/aws.tfvars` is the kind of machine and the disk it gets on AWS. A change counts from the next start
   after a stop.
 - `aws` knows nothing about ClearML. `machine` describes a machine for any thing, `shared` what exists only once, such

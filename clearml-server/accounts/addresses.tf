@@ -30,6 +30,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "server" {
         service  = "http://apiserver:8008"
       },
       {
+        hostname = local.files_name
+        service  = "http://fileserver:8081"
+      },
+      {
         service = "http_status:404"
       },
     ]
@@ -63,7 +67,7 @@ resource "cloudflare_zero_trust_access_application" "web" {
 }
 
 resource "cloudflare_dns_record" "server" {
-  for_each   = toset([local.web_name, local.api_name])
+  for_each   = toset([local.web_name, local.api_name, local.files_name])
   depends_on = [cloudflare_zero_trust_access_application.web]
 
   zone_id = data.cloudflare_zone.domain.zone_id

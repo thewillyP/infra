@@ -18,11 +18,12 @@ x-clearml: &clearml
     CLEARML__apiserver__auth__fixed_users__enabled: "true"
     CLEARML__apiserver__auth__fixed_users__pass_hashed: "true"
     CLEARML__apiserver__auth__cookies__secure: "true"
-    CLEARML__secure__credentials__fileserver__user_key: '""'
+    CLEARML__apiserver__auth__cookies__domain: '"${COOKIE_DOMAIN}"'
     CLEARML__secure__credentials__jobs__role: user
     CLEARML__secure__credentials__jobs__display_name: jobs
     CLEARML__services__storage_credentials__aws__s3__use_credentials_chain: "true"
     CLEARML__services__storage_credentials__aws__s3__region: us-east-1
+    CLEARML__services__async_urls_delete__fileserver__url_prefixes: '["${FILES_URL}"]'
 
 services:
   cloudflared:
@@ -40,9 +41,10 @@ services:
     restart: unless-stopped
     command: webserver
     environment:
-      NGINX_FILESERVER_ADDRESS: http://127.0.0.1:8081
       WEBSERVER__apiBaseUrl: '"/api"'
-      WEBSERVER__displayedServerUrls: ${DISPLAYED_URLS}
+      WEBSERVER__fileBaseUrl: '"${FILES_URL}"'
+      WEBSERVER__useFilesProxy: "true"
+      WEBSERVER__displayedServerUrls: '{"apiServer": "${API_URL}", "filesServer": "${FILES_URL}"}'
     depends_on:
       - apiserver
 
@@ -59,9 +61,20 @@ services:
       - mongo
       - redis
 
+  fileserver:
+    <<: *clearml
+    command: fileserver
+    volumes:
+      - ./logs:/var/log/clearml
+      - ./data/fileserver:/mnt/fileserver
+    depends_on:
+      apiserver:
+        condition: service_healthy
+
   async_delete:
     <<: *clearml
     entrypoint: python3 -m jobs.async_urls_delete
+    command: --fileserver-host http://fileserver:8081
     environment:
       <<: *settings
       PYTHONPATH: /opt/clearml/apiserver

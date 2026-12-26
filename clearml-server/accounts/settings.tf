@@ -2,8 +2,8 @@ locals {
   domain       = "thewillyp.com"
   web_name     = "clearml.${local.domain}"
   api_name     = "clearml-api.${local.domain}"
+  files_name   = "clearml-files.${local.domain}"
   files_bucket = "thewillyp-clearml"
-  files        = "s3://${local.files_bucket}"
 }
 
 provider "aws" {
