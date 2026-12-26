@@ -31,12 +31,14 @@ run_there() {
     echo "Waiting for the machine $machine."
     until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$machine" \
         --query 'InstanceInformationList[].PingStatus' --output text)" = Online ]; do sleep 5; done
+    echo "Working on the machine. What it printed comes at the end."
 
     if [ -z "${SSH_PORT:-}" ]; then
         on_machine "$load" "bash $here/install-docker" "bash $here/$1"
     elif [ "$1" = start ]; then
         on_machine "$load" "bash $here/install-docker" "bash $here/start" "bash $here/check-gpu" \
             "bash $here/join-tailscale"
+        echo "If a Tailscale link is above, open it and log in. This waits for you."
         on_machine "until docker exec tailscale tailscale status > /dev/null 2>&1; do sleep 2; done" \
             "docker exec tailscale tailscale lock status"
     else
@@ -51,13 +53,12 @@ on_machine() {
     for command in "$@"; do commands+=",\"$command\""; done
     id=$(aws ssm send-command --instance-ids "$machine" --document-name AWS-RunShellScript \
         --parameters "executionTimeout=[\"43200\"],commands=[$commands]" --query Command.CommandId --output text)
-    echo "Working on the machine. What it printed comes at the end."
     until status=$(aws ssm list-command-invocations --command-id "$id" \
         --query 'CommandInvocations[].Status' --output text) && [[ $status =~ Success|Failed|Cancelled|TimedOut ]]; do
         sleep 5
     done
     aws ssm get-command-invocation --command-id "$id" --instance-id "$machine" \
-        --query 'join(`\n`, [StandardOutputContent, StandardErrorContent])' --output text
+        --query 'join(`\n`, [StandardErrorContent, StandardOutputContent])' --output text
     if [ "$status" != Success ]; then echo "The machine is still on and costs money."; exit 1; fi
 }
 
