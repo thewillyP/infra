@@ -48,12 +48,14 @@ encrypt() {
     encryption='
         key_provider "pbkdf2" "passphrase" { passphrase = "'$passphrase'" }
         method "aes_gcm" "encrypted" { keys = key_provider.pbkdf2.passphrase }
-        method "unencrypted" "plain" {}
         state {
             method = method.aes_gcm.encrypted
-            fallback { method = method.unencrypted.plain }
+            enforced = true
         }
-        plan { method = method.aes_gcm.encrypted }'
+        plan {
+            method = method.aes_gcm.encrypted
+            enforced = true
+        }'
 }
 
 in_folder() { TF_ENCRYPTION=$encryption TF_DATA_DIR=/tmp/tofu/$WHAT$1 tofu -chdir="$1" "${@:2}"; }

@@ -215,6 +215,8 @@ around it.
   about $0.02 an hour.
 - Send a job to one of the queues below. It takes some minutes to start, because the new machine first installs
   ClearML's agent and downloads the image of the job. While a machine has nothing to do, the next job starts at once.
+- A job has no time limit. To give it one, send it with `aws.max_hours=3`, or set `max_hours` in the section `aws` of
+  the task. After that many hours the job is ended. ClearML then shows it as failed, and its log says why.
 - The queues are in `things/clearml-aws-autoscaler/queues.yaml`: the kind of machine, its disk, how many there may be at
   once, and the 5 minutes. After a change, run `docker compose up --build --detach` and press start again. This does not
   touch jobs that run.
@@ -227,12 +229,11 @@ around it.
 
 - **Stop deletes all these machines, also those with a job on them.** ClearML then shows these jobs as aborted. Jobs
   that still wait stay in the queue until the next start.
-- Turn off this one first and `clearml-server` after it. The other way round, the machines are deleted too, but ClearML
-  shows the jobs as running for up to two hours.
+- Turn off this one first and `clearml-server` after it. `clearml-server` cannot be stopped while this one is on.
 - If stop says that machines may still be on, press it again. On the AWS website they are under `EC2`, `Instances`, with
   the name `clearml-aws-job`.
 - If the laptop is off or asleep, running jobs go on, but no machine is started or deleted. A machine then deletes
-  itself after 20 minutes without a job. A job that never ends keeps its machine on.
+  itself after 20 minutes without a job. A job that never ends keeps its machine on, unless it has a time limit.
 - If AWS refuses a machine, for example because of a limit of the account, the job waits and the autoscaler tries again
   every 30 seconds. `docker logs clearml-aws-autoscaler` on the laptop shows what it does.
 - A task needs a container image. The two settings at the end of the `Dockerfile` of `meta_learn` make the agent use the
@@ -284,7 +285,8 @@ A thing has a file `settings`, which `deploy` reads at every press. Everything e
 | `job` | a Slurm job of its own for Torch |
 
 `ONE_COPY=yes` in `settings` means that all places share one copy of the data, so it can be on in only one of them at a
-time. `KEYS` is where its keys are in the AWS Parameter Store. They are sent to Torch.
+time. `NEEDS` is another thing that cannot be stopped while this one is on. `KEYS` is where its keys are in the AWS
+Parameter Store. They are sent to Torch.
 
 A place has a file `settings` with the helper that does the work, and a file `place` with three functions:
 

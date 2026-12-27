@@ -13,6 +13,19 @@ systemd-run --unit delete-without-job bash -c '
 
 if ! command -v docker; then apt-get install --yes docker.io; fi
 
+# A job sent with aws.max_hours ends when its container has run for that long. Without a number timeout refuses, and the
+# job has no limit. (No ${} in here, systemd-run would fill it in.)
+systemd-run --unit end-at-max-hours --property Restart=always --property RestartSec=5 bash -c '
+    docker events --filter event=start --filter label=aws.max_hours \
+        --format "{{.Actor.ID}} {{index .Actor.Attributes \"aws.max_hours\"}}" |
+        while read -r job hours; do
+            timeout "$hours"h docker wait "$job"
+            if [ $? = 124 ]; then
+                docker exec "$job" bash -c "echo Time limit reached: aws.max_hours=$hours > /proc/1/fd/1"
+                docker stop "$job"
+            fi
+        done'
+
 # What comes from here on goes to a log, and the keys must not.
 set +x
 set -a

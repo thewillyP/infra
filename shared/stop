@@ -3,6 +3,12 @@
 set -euo pipefail
 source /usr/local/lib/shared/common
 
+for settings in $(grep --files-with-matches --line-regexp "NEEDS=$WHAT" /usr/local/lib/things/*/settings); do
+    other=$(basename "$(dirname "$settings")")
+    on=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$other/place" --no-paginate --query KeyCount)
+    if [ "$on" != 0 ]; then echo "$other is still on and needs $WHAT. Stop $other first."; exit 1; fi
+done
+
 if [ -n "${ONE_COPY:-}" ]; then take_place; fi
 pack
 trap 'echo "Stopping went wrong, so nothing was deleted. Press stop again."' EXIT

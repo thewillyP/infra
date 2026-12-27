@@ -1,3 +1,5 @@
 PLACES=laptop aws
 # It has no data of its own. This makes sure that it is on in only one of them at a time.
 ONE_COPY=yes
+# clearml-server cannot be stopped while this is on.
+NEEDS=clearml-server
