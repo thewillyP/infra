@@ -1,5 +1,6 @@
 # Each queue gets machines of its own on AWS, one for each job, and never more than at_most at once. Another kind of
 # machine is another queue here. They must have an Intel or AMD chip, because the image of the jobs is made for these.
+# A machine with spot: true is much cheaper, but AWS can take it back. Its job then goes back into the queue.
 
 # A machine without a job is deleted after this many minutes.
 idle_minutes: 5
@@ -7,15 +8,24 @@ idle_minutes: 5
 queues:
   aws:
     machine_type: m7a.xlarge
+    spot: false
+    disk_gb: 50
+    at_most: 5
+
+  aws-spot:
+    machine_type: m7a.xlarge
+    spot: true
     disk_gb: 50
     at_most: 5
 
   aws-2-cores:
     machine_type: m6a.xlarge
+    spot: false
     disk_gb: 50
     at_most: 5
 
   aws-gpu:
     machine_type: g6.xlarge
+    spot: false
     disk_gb: 100
     at_most: 2

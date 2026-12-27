@@ -75,9 +75,11 @@ resource "aws_security_group" "only_out" {
 }
 
 locals {
+  spot    = { InstanceMarketOptions = { MarketType = "spot" } }
   subnets = { for queue, found in data.aws_subnets.net : queue => sort(found.ids)[0] }
 
-  # In the words of ClearML's autoscaler. It passes extra_configurations on to AWS as they are.
+  # In the words of ClearML's autoscaler. It passes extra_configurations on to AWS as they are. Its own is_spot asks AWS
+  # in an old way that knows no names for machines, so a spot machine is asked for in there.
   machines = {
     for queue, wanted in local.queues : queue => {
       ami_id             = data.aws_ssm_parameter.ubuntu[queue].insecure_value
@@ -87,7 +89,7 @@ locals {
       cpu_only           = !local.gpu[queue]
       is_spot            = false
 
-      extra_configurations = {
+      extra_configurations = merge({ for name, kind in local.spot : name => kind if wanted.spot }, {
         BlockDeviceMappings = [{
           DeviceName = "/dev/sda1"
           Ebs = {
@@ -107,7 +109,7 @@ locals {
             Tags         = [{ Key = "Name", Value = local.name }, { Key = "queue", Value = queue }]
           }
         ]
-      }
+      })
     }
   }
 }

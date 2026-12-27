@@ -64,6 +64,13 @@ resource "aws_iam_user_policy" "autoscaler" {
         Action   = ["ec2:DescribeInstances", "ec2:DescribeVolumes"]
         Resource = "*"
       },
+      # AWS makes this role in the account when the first spot machine starts.
+      {
+        Effect    = "Allow"
+        Action    = "iam:CreateServiceLinkedRole"
+        Resource  = "arn:aws:iam::${local.account}:role/aws-service-role/spot.amazonaws.com/*"
+        Condition = { StringEquals = { "iam:AWSServiceName" = "spot.amazonaws.com" } }
+      },
     ]
   })
 }

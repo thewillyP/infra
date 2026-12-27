@@ -53,7 +53,8 @@ Type `localhost:8245` into the browser and log in as `admin` with the password f
 - The first time, a Tailscale link appears. Open it and log in. If the output then says the node is locked out, run the
   `tailscale lock sign` command it shows on the laptop.
 - Log in with `ssh -p 2001 root@python-devenv-remote`. It accepts the keys in `~/.ssh/authorized_keys` on Torch.
-- `~/dev` on Torch appears as `/root/dev`. Everything else is kept in `/scratch/$USER/python-devenv.ext3`.
+- `~/dev` on Torch appears as `/root/dev`, and `/scratch/$USER` under the same path as on Torch. Everything else is kept
+  in `/scratch/$USER/python-devenv.ext3`.
 - While Slurm looks for a machine, the button waits. You can close the page.
 
 `python-devenv` on AWS:
@@ -224,6 +225,7 @@ around it.
 | queue | machine | most at once | cost of each, an hour |
 |---|---|---|---|
 | `aws` | 4 real CPU cores, 16 GB, disk of 50 GB | 5 | $0.24 |
+| `aws-spot` | the same machine as `aws`, but AWS can take it back | 5 | about $0.10 |
 | `aws-2-cores` | 2 real CPU cores, 16 GB, disk of 50 GB | 5 | $0.18 |
 | `aws-gpu` | 4 CPUs, 16 GB, one NVIDIA L4 with 24 GB, disk of 100 GB | 2 | $0.82 |
 
@@ -234,6 +236,8 @@ around it.
   the name `clearml-aws-job`.
 - If the laptop is off or asleep, running jobs go on, but no machine is started or deleted. A machine then deletes
   itself after 20 minutes without a job. A job that never ends keeps its machine on, unless it has a time limit.
+- If AWS takes a machine of `aws-spot` back, its job goes back into the queue and continues from its last checkpoint on
+  the next machine. A job that saves no checkpoints starts again from the beginning.
 - If AWS refuses a machine, for example because of a limit of the account, the job waits and the autoscaler tries again
   every 30 seconds. `docker logs clearml-aws-autoscaler` on the laptop shows what it does.
 - A task needs a container image. The two settings at the end of the `Dockerfile` of `meta_learn` make the agent use the

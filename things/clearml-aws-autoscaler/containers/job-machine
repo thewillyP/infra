@@ -26,6 +26,27 @@ systemd-run --unit end-at-max-hours --property Restart=always --property Restart
             fi
         done'
 
+# AWS can take a spot machine back, and says so two minutes before. Then the job goes back into its queue, and the next
+# machine continues it from its last checkpoint. The agent is frozen first, so that it does not take the job again.
+systemd-run --unit back-to-queue --property EnvironmentFile=/root/jobs.env bash -c '
+    aws=http://169.254.169.254/latest
+    until curl -fs -H "X-aws-ec2-metadata-token: $token" $aws/meta-data/spot/instance-action; do
+        sleep 5
+        token=$(curl -fs -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 60" $aws/api/token)
+    done
+    tell() {
+        curl -fsS -u "$CLEARML_API_ACCESS_KEY:$CLEARML_API_SECRET_KEY" -H "Content-Type: application/json" \
+            --retry 5 --retry-all-errors -d "$2" "$CLEARML_API_HOST/$1"
+    }
+    pkill -STOP -f "clearml[-_]agent"
+    for job in $(docker ps --quiet --filter label=clearml.task); do
+        task=$(docker inspect --format "{{index .Config.Labels \"clearml.task\"}}" "$job")
+        queue=$(docker inspect --format "{{index .Config.Labels \"clearml.queue\"}}" "$job")
+        docker kill "$job"
+        tell tasks.stopped "{\"task\": \"$task\", \"force\": true, \"status_reason\": \"AWS took the machine back\"}"
+        tell tasks.enqueue "{\"task\": \"$task\", \"queue\": \"$queue\"}"
+    done'
+
 # What comes from here on goes to a log, and the keys must not.
 set +x
 set -a
