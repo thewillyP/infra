@@ -41,7 +41,7 @@ resource "aws_iam_user_policy" "jobs" {
       },
       {
         Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:RestoreObject"]
         Resource = "${aws_s3_bucket.files.arn}/*"
       },
     ]
