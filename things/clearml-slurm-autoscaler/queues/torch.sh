@@ -24,6 +24,10 @@ while IFS= read -r setting; do
     export "SINGULARITYENV_$setting"
 done < ~/.torch-helper/clearml-slurm-autoscaler/keys
 
+# Only one job at a time looks for the image. The first one downloads and saves it, the others then find it. Without this,
+# jobs that start together each save their own copy over the one the others already run from, and those crash.
+flock --close "/scratch/$USER/image.lock" singularity exec "$image" true
+
 exec singularity exec --containall --cleanenv "${options[@]}" \
     --bind "$SLURM_TMPDIR/tmp":/tmp \
     --bind "$SLURM_TMPDIR/home":"$HOME" \
