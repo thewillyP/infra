@@ -6,7 +6,7 @@
 #SBATCH --mem=4G
 #SBATCH --time=7-00:00:00
 # Submits the tasks of the ClearML queues in the folder queues as Slurm jobs. From the container, ssh torch-base reaches
-# this machine, where Slurm works.
+# this machine, where Slurm works. All Slurm commands share one ssh login, because sshd can refuse many new ones at once.
 set -euo pipefail
 
 mkdir -p "/scratch/$USER/logs"
@@ -23,7 +23,7 @@ singularity exec --fakeroot --writable-tmpfs --containall --cleanenv --no-home \
         --scripts /root/queues \
         --max-jobs 1950 \
         --every 30 \
-        --through 'ssh torch-base' \
+        --through 'ssh -o ControlMaster=auto -o ControlPath=/tmp/torch-base -o ControlPersist=yes torch-base' \
         --pass &
 autoscaler=$!
 # When the job is stopped, let the autoscaler finish what it is submitting.
