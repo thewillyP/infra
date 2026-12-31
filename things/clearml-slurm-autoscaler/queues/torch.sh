@@ -6,7 +6,7 @@
 #SBATCH --mem=16G
 #SBATCH --time=03:00:00
 #SBATCH --requeue
-#SBATCH --output=/scratch/%u/logs/%x-%j.out
+#SBATCH --output=/scratch/%u/logs/%x-%A_%a.out
 # Runs one ClearML task in its container. The autoscaler sets TASK_ID, TASK_IMAGE, TASK_IMAGE_OPTIONS, TASK_SETUP and
 # the variables named in PASSED. The keys come from a file, so that they are not in the job script.
 set -euo pipefail
